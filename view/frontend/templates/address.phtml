@@ -1,0 +1,61 @@
+<?php
+/** @var \KramKit\Checkout\Block\Checkout $block */
+/** @var \Magento\Framework\Escaper $escaper */
+/** @var string $group */
+/** @var array $values */
+$form = $block->form;
+$country = $values['country_id'];
+$regions = $form->regionsFor($country);
+$prefix = $group === 'billing' || $block->quote()->isVirtual() || $block->details()['pickup'] !== '' ? 'billing ' : 'shipping ';
+$autocomplete = [
+    'firstname' => 'given-name', 'lastname' => 'family-name', 'middlename' => 'additional-name',
+    'country_id' => 'country', 'company' => 'organization', 'city' => 'address-level2',
+    'region' => 'address-level1', 'postcode' => 'postal-code', 'telephone' => 'tel',
+    'prefix' => 'honorific-prefix', 'suffix' => 'honorific-suffix',
+];
+$fields = $form->fields();
+?>
+<div class="address">
+    <?php foreach ($block->design->layout() as $code => $width): ?>
+        <?php if (!isset($fields[$code])) { continue; }
+        $field = $fields[$code];
+        $required = match ($code) {
+            'region' => in_array($country, $form->requiredRegions(), true),
+            'postcode' => !in_array($country, $form->optionalPostcodes(), true),
+            default => $field['required'],
+        };
+        $key = $code === 'region' && $regions ? 'region_id' : $code;
+        $options = $code === 'country_id' ? $form->countries() : ($code === 'region' ? $regions : []);
+        $lines = $code === 'street' ? $form->streetLines() : 1;
+        for ($i = 0; $i < $lines; $i++):
+            $label = $i ? __('Address line %1', $i + 1) : $field['label'];
+            $value = $code === 'street' ? ($values[$code][$i] ?? '') : ($values[$key] ?? '');
+            $name = $group . '[' . $key . ']' . ($code === 'street' ? '[]' : '');
+            $auto = $code === 'street' ? 'address-line' . ($i + 1) : ($autocomplete[$code] ?? '');
+            $attrs = $i === 0 && $required ? 'required' : '';
+            $fold = !$block->config->showOptional() && !$attrs && $value === ''
+                && ($i > 0 || in_array($code, ['company', 'vat_id', 'fax', 'middlename', 'prefix', 'suffix'], true));
+            ?>
+            <?php if ($fold): ?>
+                <details class="wide optional">
+                    <summary><?= $escaper->escapeHtml(__('Add %1', $label)) ?></summary>
+            <?php endif ?>
+            <label class="<?= $width === 'full' ? 'wide' : '' ?>">
+                <?= $escaper->escapeHtml($label) ?>
+                <?php if (!$attrs): ?><small><?= $escaper->escapeHtml(__('Optional')) ?></small><?php endif ?>
+                <?php if ($options): ?>
+                    <select id="<?= $escaper->escapeHtmlAttr($group . '-' . $code) ?>" name="<?= $escaper->escapeHtmlAttr($name) ?>"
+                            autocomplete="<?= $escaper->escapeHtmlAttr($prefix . $auto) ?>" <?= /* @noEscape */ $attrs ?>>
+                        <option value=""><?= $escaper->escapeHtml(__('Select')) ?></option>
+                        <?php foreach ($options as $id => $text): ?><option value="<?= $escaper->escapeHtmlAttr($id) ?>"<?= (string)$id === (string)$value ? ' selected' : '' ?>><?= $escaper->escapeHtml($text) ?></option><?php endforeach ?>
+                    </select>
+                <?php else: ?>
+                    <input type="<?= $code === 'telephone' ? 'tel' : 'text' ?>" name="<?= $escaper->escapeHtmlAttr($name) ?>"
+                           autocomplete="<?= $escaper->escapeHtmlAttr($auto && $i < 3 ? $prefix . $auto : 'off') ?>"
+                           value="<?= $escaper->escapeHtmlAttr($value) ?>" maxlength="<?= (int)$field['max'] ?>" <?= /* @noEscape */ $attrs ?>>
+                <?php endif ?>
+            </label>
+            <?php if ($fold): ?></details><?php endif ?>
+        <?php endfor ?>
+    <?php endforeach ?>
+</div>

@@ -1,0 +1,24 @@
+<?php
+/** @var \KramKit\Checkout\Block\Checkout $block */
+/** @var \Magento\Framework\Escaper $escaper */
+/** @var string $group */
+/** @var array $details */
+$choices = $block->savedAddresses();
+?>
+<?php if ($block->quote()->getCustomerId()): ?>
+<div class="address-book">
+    <?php if ($choices): ?>
+    <label><?= $escaper->escapeHtml(__('Saved addresses')) ?>
+        <select class="saved-address" name="saved_<?= $escaper->escapeHtmlAttr($group) ?>">
+            <option value="" selected disabled><?= $escaper->escapeHtml(__('Choose an address')) ?></option>
+            <option value=""><?= $escaper->escapeHtml(__('Enter a new address')) ?></option>
+            <?php foreach ($choices as $id => $label): ?>
+                <option value="<?= $escaper->escapeHtmlAttr($id) ?>"><?= $escaper->escapeHtml($label) ?></option>
+            <?php endforeach ?>
+        </select>
+    </label>
+    <button class="manual link" type="submit" name="action" value="<?= $group === 'billing' ? 'load_billing' : 'load_address' ?>" formnovalidate><?= $escaper->escapeHtml(__('Use selected address')) ?></button>
+    <?php endif ?>
+    <label class="check"><input type="checkbox" name="save_<?= $escaper->escapeHtmlAttr($group) ?>" value="1"<?= !empty($details['save_' . $group]) ? ' checked' : '' ?>> <?= $escaper->escapeHtml(__('Save this address in my address book')) ?></label>
+</div>
+<?php endif ?>

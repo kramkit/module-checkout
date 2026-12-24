@@ -1,0 +1,91 @@
+<?php
+/** @var \KramKit\Checkout\Block\Checkout $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$quote = $block->quote();
+$state = $block->getData('state');
+$review = isset($state['review']);
+$details = $block->details();
+?>
+<form data-layout="<?= $escaper->escapeHtmlAttr($block->config->layout()) ?>" method="post" action="<?= $escaper->escapeUrl($block->getUrl('checkout/kramkit/update')) ?>"
+      <?php if ($block->postalDirectory->enabled()): ?>
+          data-suggest="<?= $escaper->escapeUrl($block->getUrl('checkout/kramkit/suggest')) ?>"
+          data-suggest-label="<?= $escaper->escapeHtmlAttr(__('Address suggestions')) ?>"
+      <?php endif ?>
+      data-failure="<?= $escaper->escapeHtmlAttr(__('Could not update checkout. Check your connection and try again.')) ?>">
+    <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($block->key()) ?>">
+    <div class="steps">
+        <h1 tabindex="-1"><?= $escaper->escapeHtml(__('Checkout')) ?></h1>
+        <ol>
+            <li <?= !$review ? 'aria-current="step"' : '' ?>><span><?= $review ? '✓' : '1' ?></span> <?= $escaper->escapeHtml(__('Details')) ?></li>
+            <li <?= $review ? 'aria-current="step"' : '' ?>><span>2</span> <?= $escaper->escapeHtml(__('Review & pay')) ?></li>
+        </ol>
+    </div>
+    <div class="flow">
+        <p class="error" role="alert" tabindex="-1" <?= !isset($state['error']) ? 'hidden' : '' ?>><?= $escaper->escapeHtml($state['error'] ?? '') ?></p>
+        <?php if (isset($state['notice'])): ?>
+            <p class="notice" role="status"><?= $escaper->escapeHtml($state['notice']) ?></p>
+        <?php endif ?>
+        <?php if ($review): ?>
+            <?= /* @noEscape */ $block->part('review', ['details' => $details]) ?>
+        <?php else: ?>
+            <?php $locations = $block->locations(); ?>
+            <div id="entry">
+                <section>
+                    <div class="heading">
+                        <h2><?= $escaper->escapeHtml(__('Contact')) ?></h2>
+                        <?php if (!$quote->getCustomerId()): ?>
+                            <div class="account">
+                                <a href="<?= $escaper->escapeUrl($block->accountUrl(false)) ?>"><?= $escaper->escapeHtml(__('Sign in')) ?></a>
+                                <?php if ($block->registration->isAllowed()): ?>
+                                    <a href="<?= $escaper->escapeUrl($block->accountUrl(true)) ?>"><?= $escaper->escapeHtml(__('Create account')) ?></a>
+                                <?php endif ?>
+                            </div>
+                        <?php endif ?>
+                    </div>
+                    <label><?= $escaper->escapeHtml(__('Email address')) ?>
+                        <input type="email" name="email" id="email" autocomplete="email" maxlength="254" required
+                               value="<?= $escaper->escapeHtmlAttr($details['email']) ?>" <?= $quote->getCustomerId() ? 'readonly' : '' ?>>
+                    </label>
+                </section>
+                <section>
+                    <?php if ($locations): ?>
+                        <?php if (count($locations) > 5): ?>
+                            <div class="pickup-filter" hidden data-count="<?= $escaper->escapeHtmlAttr(__('Matching locations %1')) ?>">
+                                <label><?= $escaper->escapeHtml(__('Find a pickup location')) ?>
+                                    <input type="search" autocomplete="off" placeholder="<?= $escaper->escapeHtmlAttr(__('City, postcode or location')) ?>">
+                                </label>
+                                <small role="status"></small>
+                            </div>
+                        <?php endif ?>
+                        <label class="pickup"><?= $escaper->escapeHtml(__('How would you like to receive your order?')) ?>
+                            <select name="pickup" id="pickup">
+                                <option value=""><?= $escaper->escapeHtml(__('Deliver to my address')) ?></option>
+                                <?php foreach ($locations as $id => $label): ?>
+                                    <option value="<?= $escaper->escapeHtmlAttr($id) ?>" <?= (string)$id === $details['pickup'] ? 'selected' : '' ?>><?= $escaper->escapeHtml(__('Collect at %1', $label)) ?></option>
+                                <?php endforeach ?>
+                            </select>
+                        </label>
+                    <?php endif ?>
+                    <h2><?= $escaper->escapeHtml($quote->isVirtual() || $details['pickup'] !== '' ? __('Billing address') : __('Delivery address')) ?></h2>
+                    <?= /* @noEscape */ $block->part('address-book', ['group' => 'address', 'details' => $details]) ?>
+                    <?= /* @noEscape */ $block->part('address', ['group' => 'address', 'values' => $details['address']]) ?>
+                    <?php if (!$quote->isVirtual() && $details['pickup'] === ''): ?>
+                        <label class="check">
+                            <input type="checkbox" name="separate" id="separate" value="1" <?= $details['separate'] ? 'checked' : '' ?>>
+                            <?= $escaper->escapeHtml(__('Use a different billing address')) ?>
+                        </label>
+                        <?php if ($details['separate']): ?>
+                            <h2><?= $escaper->escapeHtml(__('Billing address')) ?></h2>
+                            <?= /* @noEscape */ $block->part('address-book', ['group' => 'billing', 'details' => $details]) ?>
+                            <?= /* @noEscape */ $block->part('address', ['group' => 'billing', 'values' => $details['billing']]) ?>
+                        <?php endif ?>
+                    <?php endif ?>
+                    <button class="manual link" name="action" value="fields" formnovalidate><?= $escaper->escapeHtml(__('Update address fields')) ?></button>
+                </section>
+                <button class="primary" name="action" value="review"><?= $escaper->escapeHtml(__('Review order')) ?><span aria-hidden="true">→</span></button>
+            </div>
+        <?php endif ?>
+        <a class="standard" href="<?= $escaper->escapeUrl($block->getUrl('checkout', ['_query' => ['standard' => 1]])) ?>"><?= $escaper->escapeHtml(__('More payment options in standard checkout')) ?></a>
+    </div>
+    <?= /* @noEscape */ $block->part('summary') ?>
+</form>

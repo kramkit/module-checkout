@@ -1,0 +1,33 @@
+<?php
+/** @var \Magento\Framework\Escaper $escaper */
+/** @var array{formId: string, image: string, caseSensitive: bool}|null $captcha */
+use KramKit\Checkout\Model\NativeCaptcha;
+use Magento\Captcha\Helper\Data as CaptchaHelper;
+
+if ($captcha === null) {
+    return;
+}
+$formId = $captcha['formId'];
+$id = 'captcha-' . $formId;
+$label = $formId === NativeCaptcha::COUPON ? __('Discount code CAPTCHA') : __('Order CAPTCHA');
+?>
+<div class="captcha">
+    <img src="<?= $escaper->escapeUrl($captcha['image']) ?>"
+         alt="<?= $escaper->escapeHtmlAttr(__('CAPTCHA challenge')) ?>">
+    <label for="<?= $escaper->escapeHtmlAttr($id) ?>"><?= $escaper->escapeHtml($label) ?></label>
+    <input type="text" id="<?= $escaper->escapeHtmlAttr($id) ?>"
+           name="<?= $escaper->escapeHtmlAttr(CaptchaHelper::INPUT_NAME_FIELD_VALUE . '[' . $formId . ']') ?>"
+           maxlength="<?= (int)NativeCaptcha::MAX_ANSWER_LENGTH ?>"
+           aria-describedby="<?= $escaper->escapeHtmlAttr($id . '-hint') ?>" aria-required="true"
+           autocomplete="off" autocapitalize="off" spellcheck="false">
+    <small id="<?= $escaper->escapeHtmlAttr($id . '-hint') ?>">
+        <?= $escaper->escapeHtml($captcha['caseSensitive']
+            ? __('Enter the characters shown, matching uppercase and lowercase.')
+            : __('Enter the characters shown.')) ?>
+    </small>
+    <button type="submit" name="action" value="<?= $escaper->escapeHtmlAttr('refresh_captcha:' . $formId) ?>"
+            aria-label="<?= $escaper->escapeHtmlAttr($formId === NativeCaptcha::COUPON
+                ? __('Refresh discount code CAPTCHA') : __('Refresh order CAPTCHA')) ?>" formnovalidate>
+        <?= $escaper->escapeHtml(__('Refresh CAPTCHA')) ?>
+    </button>
+</div>

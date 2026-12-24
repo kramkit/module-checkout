@@ -1,0 +1,58 @@
+<?php
+/** @var \KramKit\Checkout\Block\Checkout $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$module = $block->getData('provider_module');
+$quote = $block->quote();
+$action = $block->getUrl('checkout/kramkit/complete', ['_secure' => true]);
+$store = $quote->getStore()->getFrontendName();
+?>
+<!doctype html>
+<html lang="<?= $escaper->escapeHtmlAttr($block->language()) ?>" dir="auto">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= $escaper->escapeHtml(__('Payment')) ?> · <?= $escaper->escapeHtml($store) ?></title>
+    <link rel="stylesheet" href="<?= $escaper->escapeUrl($block->getViewFileUrl('KramKit_Checkout::css/approve.css')) ?>">
+    <link rel="stylesheet" href="<?= $escaper->escapeUrl($block->getViewFileUrl($module . '::css/provider.css')) ?>">
+    <script defer nonce="<?= $escaper->escapeHtmlAttr($block->getData('script_nonce')) ?>"
+            src="<?= $escaper->escapeUrl($block->getViewFileUrl($module . '::js/provider.js')) ?>"></script>
+</head>
+<body>
+<main>
+    <header>
+        <span><?= $escaper->escapeHtml($store) ?></span>
+        <form id="kk-switch" action="<?= $escaper->escapeUrl($action) ?>" method="post">
+            <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($block->key()) ?>">
+            <input type="hidden" name="approval" value="<?= $escaper->escapeHtmlAttr($block->getData('nonce')) ?>">
+            <button type="submit" name="action" value="change"><?= $escaper->escapeHtml(__('Change payment method')) ?></button>
+        </form>
+    </header>
+    <h1><?= $escaper->escapeHtml($block->getData('title')) ?></h1>
+    <p class="kk-total">
+        <span><?= $escaper->escapeHtml(__('Order total')) ?></span>
+        <strong><?= $escaper->escapeHtml($block->money((float)$quote->getGrandTotal())) ?></strong>
+    </p>
+    <form id="kk-payment" method="post" action="<?= $escaper->escapeUrl($action) ?>">
+        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($block->key()) ?>">
+        <input type="hidden" name="approval" value="<?= $escaper->escapeHtmlAttr($block->getData('nonce')) ?>">
+        <?php if ($captcha = $block->getData('captcha')): ?>
+            <label>
+                <img src="<?= $escaper->escapeUrl($captcha['image']) ?>"
+                     alt="<?= $escaper->escapeHtmlAttr(__('CAPTCHA challenge')) ?>">
+                <?= $escaper->escapeHtml(__('Enter the characters shown before paying. Reload for another image.')) ?>
+                <input type="text" name="captcha[payment_processing_request]" required autocomplete="off" maxlength="255">
+            </label>
+        <?php endif ?>
+        <div id="kk-provider" data-config="<?= $escaper->escapeHtmlAttr($block->getData('provider_config')) ?>">
+            <?= /* @noEscape */ $block->getData('provider_body') ?>
+        </div>
+    </form>
+    <noscript><?= $escaper->escapeHtml(__('Enable JavaScript to use this payment method or choose another method.')) ?></noscript>
+    <footer>
+        <button form="kk-switch" type="submit" name="action" value="standard">
+            <?= $escaper->escapeHtml(__('Use standard checkout')) ?>
+        </button>
+    </footer>
+</main>
+</body>
+</html>

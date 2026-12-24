@@ -1,0 +1,11 @@
+.kk-payments > div:first-child {display:flex;flex-wrap:wrap;gap:.6rem}
+.kk-payments input[type=search],.kk-payments select {flex:1 1 17rem;min-width:0;padding:.7rem;border:1px solid #8a837f;background:#fff}
+.kk-payments small {display:block;margin:.5rem 0;color:#57534d;overflow-wrap:anywhere}
+.kk-payments .kk-payment-list {border:1px solid #bbb;max-height:34rem;overflow:auto;overscroll-behavior:contain}
+.kk-payment-list label:not([hidden]) {display:flex;gap:.9rem;align-items:flex-start;padding:.8rem;margin:0;cursor:pointer}
+.kk-payment-list label[hidden] {display:none}
+.kk-payment-list label:focus-within,.kk-payment-list label:hover {background:#f2f7fa}
+.kk-payment-list input[type=checkbox] {margin:.3rem 0 0;flex-shrink:0}
+.kk-payment-list span {min-width:0}
+.kk-payment-list label small {margin:.15rem 0 0}
+.kk-payments p {color:#89391b;overflow-wrap:anywhere}

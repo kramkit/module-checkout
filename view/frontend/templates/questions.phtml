@@ -1,0 +1,31 @@
+<?php
+/** @var \KramKit\Checkout\Block\Checkout $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$fields = $block->questions->fields($block->quote());
+$state = $block->getData('state');
+if (!$fields) {
+    return;
+}
+?>
+<fieldset class="questions">
+    <legend><?= $escaper->escapeHtml(__('Order details')) ?></legend>
+    <input type="hidden" name="questions_version" value="<?= $escaper->escapeHtmlAttr($block->questions->signature($fields)) ?>">
+    <?php foreach ($fields as $name => $field): ?>
+        <?php $value = $state['answers'][$name] ?? ''; ?>
+        <label>
+            <?= $escaper->escapeHtml($field['label']) ?>
+            <?php if (!$field['required']): ?><small><?= $escaper->escapeHtml(__('Optional')) ?></small><?php endif ?>
+            <?php if ($field['options']): ?>
+                <select name="answers[<?= $escaper->escapeHtmlAttr($name) ?>]" <?= $field['required'] ? 'required' : '' ?>>
+                    <option value=""><?= $escaper->escapeHtml(__('Select')) ?></option>
+                    <?php foreach ($field['options'] as $code => $label): ?>
+                        <option value="<?= $escaper->escapeHtmlAttr($code) ?>" <?= $value === (string)$code ? 'selected' : '' ?>><?= $escaper->escapeHtml($label) ?></option>
+                    <?php endforeach ?>
+                </select>
+            <?php else: ?>
+                <input type="text" name="answers[<?= $escaper->escapeHtmlAttr($name) ?>]" maxlength="160" autocomplete="off"
+                       value="<?= $escaper->escapeHtmlAttr($value) ?>" <?= $field['required'] ? 'required' : '' ?>>
+            <?php endif ?>
+        </label>
+    <?php endforeach ?>
+</fieldset>

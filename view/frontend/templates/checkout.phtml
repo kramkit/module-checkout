@@ -1,0 +1,44 @@
+<?php
+/** @var \KramKit\Checkout\Block\Checkout $block */
+/** @var \Magento\Framework\Escaper $escaper */
+/** @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer */
+$quote = $block->quote();
+$store = $quote->getStore()->getFrontendName();
+?>
+<!doctype html>
+<html lang="<?= $escaper->escapeHtmlAttr($block->language()) ?>" dir="auto">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= $escaper->escapeHtml(__('Checkout')) ?> · <?= $escaper->escapeHtml($store) ?></title>
+    <link rel="stylesheet" href="<?= $escaper->escapeUrl($block->getViewFileUrl('KramKit_Checkout::css/checkout.css')) ?>">
+    <?= /* @noEscape */ $secureRenderer->renderTag('style', [], ':root{--accent:' . $block->config->accent() . '}', false) ?>
+    <?php if ($block->needsVerificationScript()): ?>
+        <script defer src="<?= $escaper->escapeUrl($block->getViewFileUrl('KramKit_Checkout::js/verification.js')) ?>"></script>
+    <?php endif ?>
+    <?php if ($block->postalDirectory->enabled()): ?>
+        <script defer src="<?= $escaper->escapeUrl($block->getViewFileUrl('KramKit_Checkout::js/suggest.js')) ?>"></script>
+    <?php endif ?>
+    <?php if ($block->offersPickup()): ?>
+        <script defer src="<?= $escaper->escapeUrl($block->getViewFileUrl('KramKit_Checkout::js/pickup.js')) ?>"></script>
+    <?php endif ?>
+    <script defer src="<?= $escaper->escapeUrl($block->getViewFileUrl('KramKit_Checkout::js/checkout.js')) ?>"></script>
+</head>
+<body>
+<header>
+    <div class="wrap mast">
+        <a class="brand" href="<?= $escaper->escapeUrl($block->getUrl('')) ?>">
+            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 12h16l1 12H7l1-12Zm4 2v-4a4 4 0 0 1 8 0v4" fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
+            <?= $escaper->escapeHtml($store) ?>
+        </a>
+        <a class="back" href="<?= $escaper->escapeUrl($block->getUrl('checkout/cart')) ?>">
+            <span aria-hidden="true">←</span> <?= $escaper->escapeHtml(__('Back to cart')) ?>
+        </a>
+    </div>
+</header>
+<main class="wrap" id="checkout">
+    <div id="updates" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+    <?= /* @noEscape */ $block->part('form') ?>
+</main>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<?php
+/** @var \KramKit\Checkout\Block\Checkout $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$quote = $block->quote();
+$state = $block->getData('state');
+$review = isset($state['review']);
+$coupon = $quote->getCouponCode();
+$total = (float)$quote->getGrandTotal();
+?>
+<aside aria-label="<?= $escaper->escapeHtmlAttr(__('Order summary')) ?>">
+    <details class="receipt" open>
+        <summary>
+            <span><?= $escaper->escapeHtml(__('Order summary')) ?></span>
+            <span class="compact">
+                <?= $escaper->escapeHtml($block->money($total)) ?>
+                <?php if ($review && abs($state['before'] - $total) >= 0.005): ?>
+                    <small><?= $total > $state['before'] ? '+' : '−' ?><?= $escaper->escapeHtml($block->money(abs($total - $state['before']))) ?></small>
+                <?php endif ?>
+            </span>
+        </summary>
+        <ul class="items">
+            <?php foreach ($quote->getAllVisibleItems() as $item): ?>
+                <?php $row = $block->item($item); ?>
+                <li>
+                    <div class="thumb">
+                        <?php if ($row['image']): ?>
+                            <img src="<?= $escaper->escapeUrl($row['image']) ?>" width="60" height="60" alt="">
+                        <?php else: ?>
+                            <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><path d="M5 12 20 5l15 7v16l-15 7-15-7V12Zm0 0 15 7 15-7m-15 7v16M12 9l15 7v6" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                        <?php endif ?>
+                    </div>
+                    <div>
+                        <strong><?= $escaper->escapeHtml($item->getName()) ?></strong>
+                        <?php foreach ($row['options'] as $option): ?><small><?= $escaper->escapeHtml($option) ?></small><?php endforeach ?>
+                        <?php if ($row['editable']): ?>
+                            <div class="quantity">
+                                <input name="qty[<?= (int)$item->getId() ?>]" type="number" step="any" min="0.0001"
+                                       value="<?= (float)$item->getQty() ?>" aria-label="<?= $escaper->escapeHtmlAttr(__('Quantity of %1', $item->getName())) ?>">
+                                <button class="link" name="action" value="quantity:<?= (int)$item->getId() ?>" formnovalidate><?= $escaper->escapeHtml(__('Update')) ?></button>
+                                <button class="link" name="action" value="delete_item:<?= (int)$item->getId() ?>" aria-label="<?= $escaper->escapeHtmlAttr(__('Remove %1', $item->getName())) ?>" formnovalidate><?= $escaper->escapeHtml(__('Remove')) ?></button>
+                            </div>
+                        <?php else: ?>
+                            <small><?= $escaper->escapeHtml(__('Qty %1', (float)$item->getQty())) ?></small>
+                        <?php endif ?>
+                    </div>
+                    <strong><?= $escaper->escapeHtml($row['price']) ?></strong>
+                </li>
+            <?php endforeach ?>
+        </ul>
+        <p class="pending" role="status" hidden><?= $escaper->escapeHtml(__('Select Update to confirm your new quantities and total.')) ?></p>
+        <?php if ($block->availability->coupon()): ?>
+            <details class="coupon" <?= $coupon || !empty($state['couponOpen']) ? 'open' : '' ?>>
+                <summary><?= $escaper->escapeHtml(__('Discount code')) ?></summary>
+                <div class="coupon-line">
+                    <?php if ($coupon): ?>
+                        <strong><?= $escaper->escapeHtml($coupon) ?></strong>
+                        <button class="link" name="action" value="remove" formnovalidate><?= $escaper->escapeHtml(__('Remove')) ?></button>
+                    <?php else: ?>
+                        <input type="text" name="coupon" value="<?= $escaper->escapeHtmlAttr($state['coupon'] ?? '') ?>" maxlength="255" autocomplete="off" aria-label="<?= $escaper->escapeHtmlAttr(__('Discount code')) ?>">
+                        <button name="action" value="apply" formnovalidate><?= $escaper->escapeHtml(__('Apply')) ?></button>
+                    <?php endif ?>
+                </div>
+                <?php if (!$coupon): ?><?= /* @noEscape */ $block->challenge(false) ?><?php endif ?>
+            </details>
+        <?php endif ?>
+        <dl>
+            <?php foreach ($block->totals() as [$label, $amount, $previous]): ?>
+                <div>
+                    <dt><?= $escaper->escapeHtml($label) ?></dt>
+                    <dd>
+                        <?php if ($previous !== ''): ?><small><?= $escaper->escapeHtml(__('Was %1', $previous)) ?></small><?php endif ?>
+                        <?= $escaper->escapeHtml($amount) ?>
+                    </dd>
+                </div>
+            <?php endforeach ?>
+        </dl>
+        <div class="total">
+            <span><?= $escaper->escapeHtml($review ? __('Total') : __('Estimated total')) ?></span>
+            <strong><small><?= $escaper->escapeHtml($quote->getQuoteCurrencyCode()) ?></small> <?= $escaper->escapeHtml($block->money($total)) ?></strong>
+        </div>
+        <?php if ($review && abs($state['before'] - $total) >= 0.005): ?>
+            <p class="delta"><?= $escaper->escapeHtml(__('Previous total %1', $block->money($state['before']))) ?>
+                <strong><?= $total > $state['before'] ? '+' : '−' ?><?= $escaper->escapeHtml($block->money(abs($total - $state['before']))) ?></strong>
+            </p>
+        <?php endif ?>
+    </details>
+    <?php if ($block->config->note() !== ''): ?>
+        <p class="note"><?= $escaper->escapeHtml($block->config->note()) ?></p>
+    <?php endif ?>
+</aside>

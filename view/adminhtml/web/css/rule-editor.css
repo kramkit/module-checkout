@@ -1,0 +1,14 @@
+.kk-rule-editor { container-type: inline-size; max-width: 100%; min-width: 0; margin-top: 8px; }
+.kk-rule-editor * { box-sizing: border-box; }
+.kk-rule-card { min-width: 0; margin: 12px 0; padding: 14px; border: 1px solid #d6d3ce; background: #fff; }
+.kk-rule-card > label { display: block; min-width: 0; margin: 0 0 12px; }
+.kk-rule-card > label span { display: block; margin-bottom: 4px; font-weight: 600; }
+.kk-rule-card > label input, .kk-rule-card > label select { width: 100%; max-width: 100%; }
+.kk-rule-card legend { font-weight: 600; }
+.kk-rule-days { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; border: 0; padding: 0; margin: 0 0 12px; }
+.kk-rule-days legend { margin-bottom: 5px; }
+.kk-rule-days label { display: inline-flex; align-items: center; gap: 3px; }
+.kk-rule-days input { margin: 0; }
+@container (min-width: 500px) {
+    .kk-rule-card > label { display: inline-block; vertical-align: top; width: calc(50% - 6px); margin-right: 6px; }
+}

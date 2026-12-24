@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <kramkit_checkout>
+            <general>
+                <enabled>0</enabled>
+                <show_coupon>1</show_coupon>
+                <accent>#125b50</accent>
+                <note/>
+                <layout>adaptive</layout>
+                <show_comment>1</show_comment>
+                <show_newsletter>0</show_newsletter>
+                <edit_cart>1</edit_cart>
+                <show_optional>0</show_optional>
+                <default_shipping>lowest</default_shipping>
+                <default_payment/>
+                <allow_resume>1</allow_resume>
+                <allowed_payments>checkmo,banktransfer,cashondelivery,purchaseorder,free</allowed_payments>
+            </general>
+        </kramkit_checkout>
+        <csp>
+            <mode>
+                <storefront_checkout_kramkit_update>
+                    <report_only>0</report_only>
+                </storefront_checkout_kramkit_update>
+            </mode>
+            <policies>
+                <storefront_checkout_kramkit_update>
+                    <scripts>
+                        <inline>0</inline>
+                        <event_handlers>0</event_handlers>
+                    </scripts>
+                </storefront_checkout_kramkit_update>
+            </policies>
+        </csp>
+    </default>
+</config>

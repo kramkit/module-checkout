@@ -1,0 +1,50 @@
+{
+    "name": "kramkit/module-checkout",
+    "description": "A lightweight, server-rendered storefront checkout with live order review for Magento 2",
+    "type": "magento2-module",
+    "license": "MIT",
+    "homepage": "https://kramkit.com/",
+    "require": {
+        "kramkit/module-core": "^0.1",
+        "php": "^8.2",
+        "ext-ctype": "*",
+        "ext-mbstring": "*",
+        "magento/framework": "^103.0.7",
+        "magento/module-authorization": "^100.4",
+        "magento/module-backend": "^102.0",
+        "magento/module-captcha": "^100.4",
+        "magento/module-catalog": "^104.0",
+        "magento/module-catalog-inventory": "^100.4",
+        "magento/module-checkout": "^100.4",
+        "magento/module-checkout-agreements": "^100.4",
+        "magento/module-config": "^101.2",
+        "magento/module-csp": "^100.4.7",
+        "magento/module-customer": "^103.0",
+        "magento/module-directory": "^100.4",
+        "magento/module-inventory-api": "^1.2",
+        "magento/module-inventory-in-store-pickup-api": "^1.1",
+        "magento/module-inventory-in-store-pickup-quote": "^1.1",
+        "magento/module-inventory-in-store-pickup-shipping": "^1.1",
+        "magento/module-inventory-sales-api": "^1.2",
+        "magento/module-newsletter": "^100.4",
+        "magento/module-offline-payments": "^100.4",
+        "magento/module-payment": "^100.4",
+        "magento/module-quote": "^101.2",
+        "magento/module-re-captcha-frontend-ui": "^1.1",
+        "magento/module-re-captcha-ui": "^1.1",
+        "magento/module-re-captcha-validation": "^1.1",
+        "magento/module-re-captcha-validation-api": "^1.1",
+        "magento/module-store": "^101.1",
+        "magento/module-tax": "^100.4",
+        "psr/log": "^2.0 || ^3.0",
+        "symfony/console": "^6.4 || ^7.0"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "KramKit\\Checkout\\": ""
+        }
+    }
+}

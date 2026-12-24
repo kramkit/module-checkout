@@ -1,0 +1,120 @@
+<?xml version='1.0' encoding='utf-8'?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="kramkit_checkout" translate="label" sortOrder="900" showInDefault="1" showInWebsite="1" showInStore="1">
+            <label>KramKit Checkout</label>
+            <tab>sales</tab>
+            <resource>KramKit_Checkout::config</resource>
+            <group id="general" translate="label" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>General</label>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Enable</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="readiness" translate="label" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Readiness</label>
+                    <frontend_model>KramKit\Checkout\Block\Adminhtml\Readiness</frontend_model>
+                </field>
+                <field id="allowed_payments" translate="label comment" type="multiselect" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Supported payment methods</label>
+                    <source_model>KramKit\Checkout\Model\Source\Payments</source_model>
+                    <frontend_model>KramKit\Checkout\Block\Adminhtml\PaymentPicker</frontend_model>
+                    <comment>Select methods available for this checkout. Configure and enable them separately in Payment Methods.</comment>
+                </field>
+            </group>
+            <group id="customization" translate="label" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Optional customizations</label>
+                <field id="show_coupon" translate="label" type="select" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Show coupon field</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <config_path>kramkit_checkout/general/show_coupon</config_path>
+                </field>
+                <field id="accent" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Accent color</label>
+                    <comment>Use a dark six-digit hex color with at least 4.5:1 contrast against white text.</comment>
+                    <config_path>kramkit_checkout/general/accent</config_path>
+                </field>
+                <field id="note" translate="label comment" type="textarea" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Checkout note</label>
+                    <comment>Optional plain text delivery or checkout note.</comment>
+                    <config_path>kramkit_checkout/general/note</config_path>
+                </field>
+                <field id="layout" translate="label comment" type="select" sortOrder="100" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Layout</label>
+                    <source_model>KramKit\Checkout\Model\Source\Layout</source_model>
+                    <comment>Adaptive automatically prepares review on desktop and uses a manual review step at 760px and below. Guided always uses a manual review step. Continuous automatically prepares review at all sizes. Without JavaScript, review is always manual.</comment>
+                    <config_path>kramkit_checkout/general/layout</config_path>
+                </field>
+                <field id="show_comment" translate="label" type="select" sortOrder="110" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Show order comment</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <config_path>kramkit_checkout/general/show_comment</config_path>
+                </field>
+                <field id="show_newsletter" translate="label" type="select" sortOrder="120" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Show newsletter option</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <config_path>kramkit_checkout/general/show_newsletter</config_path>
+                </field>
+                <field id="edit_cart" translate="label" type="select" sortOrder="130" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Allow cart editing</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <config_path>kramkit_checkout/general/edit_cart</config_path>
+                </field>
+                <field id="show_optional" translate="label" type="select" sortOrder="140" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Show optional address fields</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <config_path>kramkit_checkout/general/show_optional</config_path>
+                </field>
+                <field id="default_shipping" translate="label" type="select" sortOrder="150" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Default shipping method</label>
+                    <source_model>KramKit\Checkout\Model\Source\Shipping</source_model>
+                    <config_path>kramkit_checkout/general/default_shipping</config_path>
+                </field>
+                <field id="default_payment" translate="label" type="select" sortOrder="160" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Default payment method</label>
+                    <source_model>KramKit\Checkout\Model\Source\DefaultPayment</source_model>
+                    <config_path>kramkit_checkout/general/default_payment</config_path>
+                </field>
+                <field id="allow_resume" translate="label" type="select" sortOrder="170" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Resume checkout in session</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <config_path>kramkit_checkout/general/allow_resume</config_path>
+                </field>
+            </group>
+            <group id="experience" translate="label" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Address and delivery</label>
+                <field id="address_design" translate="label" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Address layout</label>
+                    <frontend_model>KramKit\Checkout\Block\Adminhtml\AddressDesigner</frontend_model>
+                    <config_path>kramkit_checkout/general/address_design</config_path>
+                </field>
+                <field id="postal_directory" translate="label comment" type="textarea" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Local postcode suggestions</label>
+                    <backend_model>KramKit\Checkout\Model\Config\Backend\Directory</backend_model>
+                    <comment>Enter one public location per line as country|postcode|city|region code. Example US|94607|Oakland|CA. The region code is optional. Leave blank to disable.</comment>
+                    <config_path>kramkit_checkout/general/postal_directory</config_path>
+                </field>
+                <field id="delivery_calendar" translate="label comment" type="textarea" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Preferred delivery dates</label>
+                    <frontend_model>KramKit\Checkout\Block\Adminhtml\RuleEditor</frontend_model>
+                    <backend_model>KramKit\Checkout\Model\Config\Backend\Calendar</backend_model>
+                    <comment>Use one rule per line as shipping method|lead days|weekdays|local cutoff. Example flatrate_flatrate|1|12345|15:30. Use * for all methods, 0 to 30 calendar days and 1 for Monday through 7 for Sunday. Dates are requests only. Leave blank to disable.</comment>
+                    <config_path>kramkit_checkout/general/delivery_calendar</config_path>
+                </field>
+                <field id="delivery_blackouts" translate="label comment" type="textarea" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Unavailable dates</label>
+                    <backend_model>KramKit\Checkout\Model\Config\Backend\Calendar</backend_model>
+                    <comment>Enter dates as YYYY-MM-DD, separated by commas or new lines.</comment>
+                    <config_path>kramkit_checkout/general/delivery_blackouts</config_path>
+                </field>
+                <field id="order_fields" translate="label comment" type="textarea" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Order questions</label>
+                    <frontend_model>KramKit\Checkout\Block\Adminhtml\RuleEditor</frontend_model>
+                    <comment>Use name|label|required or optional|choices|shipping method. Example entrance|Entrance|optional|Front,Side|flatrate_flatrate. Omit choices for text and method for all carts. Answers appear in the order note. Do not collect sensitive information.</comment>
+                    <backend_model>KramKit\Checkout\Model\Config\Backend\Questions</backend_model>
+                    <config_path>kramkit_checkout/general/order_fields</config_path>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

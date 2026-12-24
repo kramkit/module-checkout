@@ -1,0 +1,16 @@
+<?php
+/** @var \Magento\Framework\Escaper $escaper */
+/** @var array $widget */
+?>
+<div class="verification" data-action="<?= $widget['key'] === 'place_order' ? 'place' : 'apply' ?>"
+     data-sitekey="<?= $escaper->escapeHtmlAttr($widget['sitekey']) ?>"
+     data-type="<?= $escaper->escapeHtmlAttr($widget['type']) ?>"
+     data-theme="<?= $escaper->escapeHtmlAttr($widget['theme']) ?>"
+     data-lang="<?= $escaper->escapeHtmlAttr($widget['lang']) ?>"
+     data-size="<?= $widget['compact'] ? 'compact' : 'normal' ?>"
+     data-badge="<?= $escaper->escapeHtmlAttr($widget['badge']) ?>">
+    <input type="hidden" name="verification[<?= $escaper->escapeHtmlAttr($widget['key']) ?>]" value="">
+    <div class="challenge"></div>
+    <p role="alert" hidden><?= $escaper->escapeHtml(__('Complete verification to continue. If it does not load, use standard checkout.')) ?></p>
+    <noscript><?= $escaper->escapeHtml(__('This verification requires JavaScript.')) ?></noscript>
+</div>

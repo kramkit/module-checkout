@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="Magento\Framework\Console\CommandList">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="kramkit_checkout_status" xsi:type="object">KramKit\Checkout\Console\Command\Status</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="KramKit\Checkout\Model\HostedMethods">
+        <arguments>
+            <argument name="routes" xsi:type="array">
+                <item name="paypal_express" xsi:type="array">
+                    <item name="label" xsi:type="string">PayPal Express Checkout</item>
+                    <item name="route" xsi:type="string">paypal/express/start</item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
+</config>

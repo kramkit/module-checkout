@@ -1,0 +1,103 @@
+<?php
+/** @var \KramKit\Checkout\Block\Checkout $block */
+/** @var \Magento\Framework\Escaper $escaper */
+/** @var array $details */
+$quote = $block->quote();
+$state = $block->getData('state');
+$payment = $quote->getPayment()->getMethod();
+$shipping = $quote->getShippingAddress()->getShippingMethod();
+$hosted = !empty($state['methods'][$payment]['hosted']);
+$guidance = $hosted ? $block->config->paymentGuidance($payment, (int)$quote->getStoreId()) : null;
+$extras = $state['extras'] ?? [];
+$termsText = static function (string $text, bool $isHtml) use ($escaper) {
+    return $isHtml ? $escaper->escapeHtml($text, ['a', 'p', 'br', 'strong', 'em', 'ul', 'li', 'ol', 'b', 'i'])
+        : nl2br($escaper->escapeHtml($text));
+};
+?>
+<section id="confirmed">
+    <div class="heading">
+        <h2><?= $escaper->escapeHtml(__('Your details')) ?></h2>
+        <button class="link" name="action" value="edit" formnovalidate><?= $escaper->escapeHtml(__('Edit')) ?></button>
+    </div>
+    <p><?= $escaper->escapeHtml($details['email']) ?></p>
+    <p><?= $escaper->escapeHtml($block->addressText($details['address'])) ?></p>
+    <?php if ($details['separate']): ?>
+        <h3><?= $escaper->escapeHtml(__('Billing address')) ?></h3>
+        <p><?= $escaper->escapeHtml($block->addressText($details['billing'])) ?></p>
+    <?php endif ?>
+</section>
+<div id="pay">
+<input type="hidden" name="review" value="<?= $escaper->escapeHtmlAttr($state['review']) ?>">
+<?php if (!$quote->isVirtual()): ?>
+    <fieldset>
+        <legend><?= $escaper->escapeHtml(__('Delivery method')) ?></legend>
+        <?php if ($details['pickup'] !== ''): ?>
+            <p><?= $escaper->escapeHtml($block->locations()[$details['pickup']] ?? '') ?></p>
+        <?php endif ?>
+        <?php foreach ($state['rates'] as $code => $rate): ?>
+            <label class="choice">
+                <input type="radio" name="shipping" value="<?= $escaper->escapeHtmlAttr($code) ?>" <?= $code === $shipping ? 'checked' : '' ?> required>
+                <span><?= $escaper->escapeHtml($rate['title']) ?></span>
+                <strong><?= $escaper->escapeHtml($rate['price'] == 0 ? __('Free') : $block->money($rate['price'])) ?></strong>
+            </label>
+        <?php endforeach ?>
+    </fieldset>
+<?php endif ?>
+<fieldset>
+    <legend><?= $escaper->escapeHtml(__('Payment method')) ?></legend>
+    <?php foreach ($state['methods'] as $code => $method): ?>
+        <label class="choice">
+            <input type="radio" name="payment" value="<?= $escaper->escapeHtmlAttr($code) ?>" <?= $code === $payment ? 'checked' : '' ?> required>
+            <span><?= $escaper->escapeHtml($method['title']) ?>
+                <?php if ($code === $payment && $method['instructions']): ?>
+                    <small><?= $escaper->escapeHtml($method['instructions']) ?></small>
+                <?php endif ?>
+                <?php if ($code === $payment && $guidance !== null): ?>
+                    <small><?= $escaper->escapeHtml($guidance) ?></small>
+                <?php endif ?>
+            </span>
+        </label>
+    <?php endforeach ?>
+    <?php if ($payment === 'purchaseorder'): ?>
+        <label class="po"><?= $escaper->escapeHtml(__('Purchase order number')) ?>
+            <input name="po_number" maxlength="32" required autocomplete="off" value="<?= $escaper->escapeHtmlAttr($state['po_number'] ?? '') ?>">
+        </label>
+    <?php endif ?>
+    <button class="manual link" name="action" value="options" formnovalidate><?= $escaper->escapeHtml(__('Update total')) ?></button>
+</fieldset>
+<?php if (empty($state['methods'][$payment]['before_order'])): ?>
+    <?= /* @noEscape */ $block->part('questions') ?>
+<?php endif ?>
+<?php if (!$hosted && $block->config->showComment()): ?>
+    <details class="optional" <?= !empty($extras['comment']) ? 'open' : '' ?>>
+        <summary><?= $escaper->escapeHtml(__('Add a note to your order')) ?></summary>
+        <textarea name="comment" rows="3" maxlength="5000" aria-label="<?= $escaper->escapeHtmlAttr(__('Order note')) ?>"><?= $escaper->escapeHtml($extras['comment'] ?? '') ?></textarea>
+    </details>
+<?php endif ?>
+<?php if (!$hosted && $block->canSubscribe()): ?>
+    <label class="check">
+        <input type="checkbox" name="subscribe" value="1" <?= !empty($extras['subscribe']) ? 'checked' : '' ?>>
+        <?= $escaper->escapeHtml(__('Send me the store newsletter')) ?>
+    </label>
+<?php endif ?>
+<?php foreach ($state['terms'] as $id => $agreement): ?>
+    <div class="terms">
+        <?php if ($agreement['manual']): ?>
+            <label class="check">
+                <input type="checkbox" name="agreements[]" value="<?= (int)$id ?>" required
+                       <?= in_array((string)$id, $state['accepted'] ?? [], true) ? 'checked' : '' ?>>
+                <span><?= /* @noEscape */ $termsText($agreement['label'], $agreement['html']) ?></span>
+            </label>
+        <?php endif ?>
+        <details <?= !$agreement['manual'] ? 'open' : '' ?>>
+            <summary><?= $agreement['manual'] ? $escaper->escapeHtml(__('Read terms')) : /* @noEscape */ $termsText($agreement['label'], $agreement['html']) ?></summary>
+            <?= /* @noEscape */ $termsText($agreement['content'], $agreement['html']) ?>
+        </details>
+    </div>
+<?php endforeach ?>
+<?= /* @noEscape */ $block->challenge(true) ?>
+<button class="primary" name="action" value="place">
+    <?= $escaper->escapeHtml($hosted ? __('Continue to %1', $state['methods'][$payment]['title']) : __('Place order')) ?>
+    <span><?= $escaper->escapeHtml($block->money((float)$quote->getGrandTotal())) ?></span>
+</button>
+</div>

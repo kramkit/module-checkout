@@ -1,0 +1,30 @@
+{
+    "acl": "KramKit_Checkout::config",
+    "cache_types": [],
+    "fields": {
+        "show_coupon": {
+            "path": "kramkit_checkout/customization/show_coupon",
+            "storage_path": "kramkit_checkout/general/show_coupon",
+            "title": "Show checkout coupon field",
+            "scopes": [
+                "default",
+                "websites",
+                "stores"
+            ],
+            "value": true,
+            "reason": "Let shoppers apply eligible Magento cart coupons during checkout."
+        },
+        "show_comment": {
+            "path": "kramkit_checkout/customization/show_comment",
+            "storage_path": "kramkit_checkout/general/show_comment",
+            "title": "Show order comment field",
+            "scopes": [
+                "default",
+                "websites",
+                "stores"
+            ],
+            "value": true,
+            "reason": "Give shoppers a place to add an optional note to a direct order."
+        }
+    }
+}
