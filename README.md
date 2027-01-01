@@ -1,5 +1,7 @@
 # KramKit Checkout
 
+> [Guided demo](https://kramkit.com/extensions/checkout/#demo) · [Screenshots](https://kramkit.com/extensions/checkout/#extension-screenshots-title) · [Installation](https://kramkit.com/extensions/checkout/#installation) · [Check compatibility](https://kramkit.com/tools/compatibility/) · [Request a free assessment](https://kramkit.com/assessment/?service=install&module=checkout)
+
 KramKit Checkout lets shoppers adjust a cart, choose delivery or store pickup and see what changed in the total before ordering. The adaptive layout keeps details and choices together on wide screens and gives small screens a separate review step. Magento calculates prices, validates the cart and creates the order.
 
 ## Install
