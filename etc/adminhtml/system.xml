@@ -11,6 +11,11 @@
                     <label>Enable</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                 </field>
+                <field id="defer_layout" translate="label comment" type="select" sortOrder="15" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Defer standard checkout layout</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Reduce the initial server response time. Turn off if an extension needs standard layout events before the standalone checkout opens.</comment>
+                </field>
                 <field id="readiness" translate="label" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Readiness</label>
                     <frontend_model>KramKit\Checkout\Block\Adminhtml\Readiness</frontend_model>
@@ -20,6 +25,12 @@
                     <source_model>KramKit\Checkout\Model\Source\Payments</source_model>
                     <frontend_model>KramKit\Checkout\Block\Adminhtml\PaymentPicker</frontend_model>
                     <comment>Select methods available for this checkout. Configure and enable them separately in Payment Methods.</comment>
+                </field>
+                <field id="pickup_hosted_payments" translate="label comment" type="multiselect" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Hosted payments for store pickup</label>
+                    <source_model>KramKit\Checkout\Model\Source\PickupPayments</source_model>
+                    <can_be_empty>1</can_be_empty>
+                    <comment>Choose methods tested with store pickup that redirect after Magento creates the order. Also enable them in Supported payment methods. Leave empty to offer direct methods only.</comment>
                 </field>
             </group>
             <group id="customization" translate="label" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
@@ -94,6 +105,23 @@
                     <comment>Enter one public location per line as country|postcode|city|region code. Example US|94607|Oakland|CA. The region code is optional. Leave blank to disable.</comment>
                     <config_path>kramkit_checkout/general/postal_directory</config_path>
                 </field>
+                <field id="address_provider" translate="label comment" type="select" sortOrder="21" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Street address autocomplete</label>
+                    <source_model>KramKit\Checkout\Model\Source\AddressProvider</source_model>
+                    <comment>The local postcode directory can complement either provider. Enabling a provider shares the shopper's partial street address and selected country with that provider. Review its privacy, usage and billing terms before enabling.</comment>
+                </field>
+                <field id="google_places_key" translate="label comment" type="obscure" sortOrder="22" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Google Places API key</label>
+                    <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                    <comment>Use a key for Places API (New) restricted to the checkout server's outbound IP addresses. Configure project quotas.</comment>
+                    <depends><field id="address_provider">google</field></depends>
+                </field>
+                <field id="loqate_key" translate="label comment" type="obscure" sortOrder="23" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Loqate API key</label>
+                    <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                    <comment>Use an Address Capture key restricted to the checkout server's outbound IP addresses and set a daily limit.</comment>
+                    <depends><field id="address_provider">loqate</field></depends>
+                </field>
                 <field id="delivery_calendar" translate="label comment" type="textarea" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Preferred delivery dates</label>
                     <frontend_model>KramKit\Checkout\Block\Adminhtml\RuleEditor</frontend_model>
@@ -103,8 +131,9 @@
                 </field>
                 <field id="delivery_blackouts" translate="label comment" type="textarea" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Unavailable dates</label>
+                    <frontend_model>KramKit\Checkout\Block\Adminhtml\RuleEditor</frontend_model>
                     <backend_model>KramKit\Checkout\Model\Config\Backend\Calendar</backend_model>
-                    <comment>Enter dates as YYYY-MM-DD, separated by commas or new lines.</comment>
+                    <comment>Use * for all methods or enter an exact shipping method code. Leave the end date blank for one day. Both dates in a range are included. In plain text, separate entries with commas or new lines. For example, use 2027-01-01 or flatrate_flatrate|2027-01-04..2027-01-08.</comment>
                     <config_path>kramkit_checkout/general/delivery_blackouts</config_path>
                 </field>
                 <field id="order_fields" translate="label comment" type="textarea" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
@@ -113,6 +142,42 @@
                     <comment>Use name|label|required or optional|choices|shipping method. Example entrance|Entrance|optional|Front,Side|flatrate_flatrate. Omit choices for text and method for all carts. Answers appear in the order note. Do not collect sensitive information.</comment>
                     <backend_model>KramKit\Checkout\Model\Config\Backend\Questions</backend_model>
                     <config_path>kramkit_checkout/general/order_fields</config_path>
+                </field>
+            </group>
+            <group id="express" translate="label" sortOrder="35" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Express checkout</label>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Offer express checkout</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Requires HTTPS and an eligible cart. Store pickup, checkout agreements, order verification and required questions use regular review.</comment>
+                </field>
+                <field id="paypal" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>PayPal Express</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Also select PayPal Express in Supported payment methods and enable its cart shortcut.</comment>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="braintree_applepay" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Apple Pay through Braintree</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Enable the native Apple Pay cart button in Braintree. The wallet confirms device eligibility.</comment>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="braintree_googlepay" translate="label comment" type="select" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Google Pay through Braintree</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Enable the native Google Pay cart button in Braintree. The wallet confirms device eligibility.</comment>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="multishipping" translate="label comment" type="select" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Offer shipping to multiple addresses</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Eligible signed-in shoppers can continue in Magento's multi-address checkout.</comment>
+                </field>
+                <field id="vault" translate="label comment" type="select" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Offer saved payment methods</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Send eligible signed-in shoppers to standard checkout for their provider's saved payment controls.</comment>
                 </field>
             </group>
         </section>

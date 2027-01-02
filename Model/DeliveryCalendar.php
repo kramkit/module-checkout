@@ -27,7 +27,28 @@ class DeliveryCalendar
         if ($method === '') {
             return [];
         }
-        $store = $quote->getStoreId();
+        $store = (int)$quote->getStoreId();
+        $dates = $this->schedule($store, $method);
+        if (!$dates) {
+            return [];
+        }
+        $locale = (string)$this->config->getValue('general/locale/code', ScopeInterface::SCOPE_STORE, $store);
+        $result = [];
+        foreach ($dates as $date) {
+            $result[$date->format('Y-m-d')] = $this->timezone->formatDateTime(
+                $date,
+                IntlDateFormatter::MEDIUM,
+                IntlDateFormatter::NONE,
+                $locale ?: null,
+                $date->getTimezone()->getName()
+            );
+        }
+        return $result;
+    }
+
+    /** @return DateTimeImmutable[] Built-in calendar only. A checkout adapter may replace the selector. */
+    public function schedule(int $store, string $method, ?DateTimeImmutable $at = null): array
+    {
         $rules = (string)$this->config->getValue(
             'kramkit_checkout/general/delivery_calendar',
             ScopeInterface::SCOPE_STORE,
@@ -41,19 +62,9 @@ class DeliveryCalendar
             ScopeInterface::SCOPE_STORE,
             $store
         );
-        $locale = (string)$this->config->getValue('general/locale/code', ScopeInterface::SCOPE_STORE, $store);
-        $now = DateTimeImmutable::createFromMutable($this->timezone->scopeDate($store, null, true));
-        $result = [];
-        foreach ($this->calculate($rules, $blackouts, $method, $now) as $date) {
-            $result[$date->format('Y-m-d')] = $this->timezone->formatDateTime(
-                $date,
-                IntlDateFormatter::MEDIUM,
-                IntlDateFormatter::NONE,
-                $locale ?: null,
-                $date->getTimezone()->getName()
-            );
-        }
-        return $result;
+        $instant = $at === null ? null : \DateTime::createFromImmutable($at);
+        $now = DateTimeImmutable::createFromInterface($this->timezone->scopeDate($store, $instant, true));
+        return $this->calculate($rules, $blackouts, $method, $now);
     }
 
     public static function rule(string $line): ?array
@@ -89,18 +100,17 @@ class DeliveryCalendar
         if ($rule === null || $method === '') {
             return [];
         }
-        $excluded = [];
-        foreach (preg_split('/[,\r\n]+/', $blackouts) as $entry) {
-            $entry = trim($entry);
-            if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $entry)) {
-                $excluded[$entry] = true;
-            }
-        }
+        $excluded = DeliveryBlackouts::intervals($blackouts, $method);
         $days = (int)$rule[1] + ($now->format('H:i') >= $rule[3] ? 1 : 0);
         $candidate = $now->setTime(12, 0)->modify('+' . $days . ' days');
         $result = [];
         for ($i = 0; $i < 366 && count($result) < 7; $i++) {
-            if (str_contains($rule[2], $candidate->format('N')) && !isset($excluded[$candidate->format('Y-m-d')])) {
+            $date = $candidate->format('Y-m-d');
+            while (key($excluded) !== null && current($excluded) < $date) {
+                next($excluded);
+            }
+            if (str_contains($rule[2], $candidate->format('N'))
+                && (key($excluded) === null || $date < key($excluded))) {
                 $result[] = $candidate;
             }
             $candidate = $candidate->modify('+1 day');

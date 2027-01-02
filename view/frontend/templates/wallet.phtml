@@ -1,0 +1,11 @@
+<?php
+/** @var \Magento\Framework\View\Element\Template $block */
+/** @var \Magento\Framework\Escaper $escaper */
+?>
+<p><?= $escaper->escapeHtml(__('Use your wallet to confirm your details. If no button appears, use regular checkout.')) ?></p>
+<div class="kramkit-wallet">
+    <?= /* @noEscape */ $block->getData('wallet_button') ?>
+</div>
+<p><a href="<?= $escaper->escapeUrl($block->getUrl('checkout')) ?>">
+    <?= $escaper->escapeHtml(__('Return to checkout')) ?>
+</a></p>

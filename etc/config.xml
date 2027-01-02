@@ -4,6 +4,7 @@
         <kramkit_checkout>
             <general>
                 <enabled>0</enabled>
+                <defer_layout>1</defer_layout>
                 <show_coupon>1</show_coupon>
                 <accent>#125b50</accent>
                 <note/>
@@ -23,6 +24,9 @@
                 <storefront_checkout_kramkit_update>
                     <report_only>0</report_only>
                 </storefront_checkout_kramkit_update>
+                <storefront_checkout_kramkit_wallet>
+                    <report_only>0</report_only>
+                </storefront_checkout_kramkit_wallet>
             </mode>
             <policies>
                 <storefront_checkout_kramkit_update>
@@ -31,6 +35,12 @@
                         <event_handlers>0</event_handlers>
                     </scripts>
                 </storefront_checkout_kramkit_update>
+                <storefront_checkout_kramkit_wallet>
+                    <scripts>
+                        <inline>0</inline>
+                        <event_handlers>0</event_handlers>
+                    </scripts>
+                </storefront_checkout_kramkit_wallet>
             </policies>
         </csp>
     </default>

@@ -3,10 +3,18 @@
 /** @var \Magento\Framework\Escaper $escaper */
 $fields = $block->questions->fields($block->quote());
 $state = $block->getData('state');
-if (!$fields) {
-    return;
-}
+$requested = $state['answers']['requested_date'] ?? '';
 ?>
+<?php if ($requested !== '' && !isset($fields['requested_date']['options'][$requested])): ?>
+    <p class="notice" role="status">
+        <?= $escaper->escapeHtml(isset($fields['requested_date'])
+            ? __('Your preferred date is no longer available. Choose another date or leave it blank.')
+            : __('Your preferred date was cleared. Review the delivery options before ordering.')) ?>
+    </p>
+<?php endif ?>
+<?php if (!$fields) {
+    return;
+} ?>
 <fieldset class="questions">
     <legend><?= $escaper->escapeHtml(__('Order details')) ?></legend>
     <input type="hidden" name="questions_version" value="<?= $escaper->escapeHtmlAttr($block->questions->signature($fields)) ?>">

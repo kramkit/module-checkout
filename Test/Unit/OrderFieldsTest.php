@@ -22,6 +22,18 @@ class OrderFieldsTest extends TestCase
         );
     }
 
+    public function testExpressCannotBypassRequiredQuestionsForAnUnselectedCarrier(): void
+    {
+        $config = $this->createStub(ScopeConfigInterface::class);
+        $config->method('getValue')->willReturn(
+            'floor|Floor|optional||carrier_first',
+            'floor|Floor|required||carrier_second'
+        );
+        $fields = new OrderFields($config, $this->createStub(DeliveryCalendar::class));
+        self::assertFalse($fields->requiresReview(1));
+        self::assertTrue($fields->requiresReview(1));
+    }
+
     public function testQuestionsFilterShippingMethodsAndPreserveUnicode(): void
     {
         $input = "entrance|Entrance|required|North,South|ground\nlocation|Floor|optional";

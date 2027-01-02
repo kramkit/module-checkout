@@ -19,6 +19,25 @@ class OrderFields
     ) {
     }
 
+    /** A wallet may select a carrier after leaving checkout. Check all carrier rules. */
+    public function requiresReview(int $store): bool
+    {
+        if ($this->providers) {
+            return true;
+        }
+        $rules = (string)$this->config->getValue(
+            'kramkit_checkout/general/order_fields',
+            ScopeInterface::SCOPE_STORE,
+            $store
+        );
+        foreach (preg_split('/\R/u', $rules) ?: [] as $line) {
+            if (trim($line) !== '' && trim(explode('|', $line)[2] ?? '') !== 'optional') {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public function fields(Quote $quote): array
     {
         $fields = [];

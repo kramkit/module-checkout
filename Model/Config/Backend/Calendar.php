@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace KramKit\Checkout\Model\Config\Backend;
 
+use KramKit\Checkout\Model\DeliveryBlackouts;
 use KramKit\Checkout\Model\DeliveryCalendar;
 use Magento\Framework\App\Config\Value;
 use Magento\Framework\Exception\LocalizedException;
@@ -14,11 +15,12 @@ class Calendar extends Value
         $raw = (string)$this->getValue();
         $seen = [];
         if (str_ends_with((string)$this->getPath(), '/delivery_blackouts')) {
-            foreach (preg_split('/[,\r\n]+/', $raw) as $entry) {
-                $date = trim($entry);
-                if ($date !== '' && (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $match)
-                    || !checkdate((int)$match[2], (int)$match[3], (int)$match[1]))) {
-                    throw new LocalizedException(__('Enter each unavailable date as YYYY-MM-DD.'));
+            foreach (DeliveryBlackouts::entries($raw) as $index => $entry) {
+                if (DeliveryBlackouts::parse($entry) === null) {
+                    throw new LocalizedException(__(
+                        'Check unavailable date %1. Use YYYY-MM-DD or method|YYYY-MM-DD..YYYY-MM-DD with the start date first.',
+                        $index + 1
+                    ));
                 }
             }
         } else {

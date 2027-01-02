@@ -3,13 +3,16 @@ declare(strict_types=1);
 
 namespace KramKit\Checkout\Model\Source;
 
+use KramKit\Checkout\Model\DirectMethods;
 use KramKit\Checkout\Model\HostedMethods;
 use Magento\Framework\Data\OptionSourceInterface;
 
 class Payments implements OptionSourceInterface
 {
-    public function __construct(private readonly HostedMethods $hosted)
-    {
+    public function __construct(
+        private readonly HostedMethods $hosted,
+        private readonly ?DirectMethods $direct = null
+    ) {
     }
 
     public function toOptionArray(): array
@@ -21,6 +24,9 @@ class Payments implements OptionSourceInterface
             ['value' => 'purchaseorder', 'label' => __('Purchase Order')],
             ['value' => 'free', 'label' => __('No Payment Information Required')],
         ];
+        foreach ($this->direct?->codes() ?? [] as $code) {
+            $options[] = ['value' => $code, 'label' => $this->direct->get($code)->label()];
+        }
         $known = array_column($options, 'value');
         foreach ($this->hosted->labels() as $code => $label) {
             if (!in_array($code, $known, true)) {

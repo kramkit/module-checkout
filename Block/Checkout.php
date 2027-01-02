@@ -5,6 +5,7 @@ namespace KramKit\Checkout\Block;
 
 use KramKit\Checkout\Model\AddressBook;
 use KramKit\Checkout\Model\AddressDesign;
+use KramKit\Checkout\Model\AlternativeCheckoutFactory;
 use KramKit\Checkout\Model\AddressForm;
 use KramKit\Checkout\Model\CartEditor;
 use KramKit\Checkout\Model\OrderExtrasFactory;
@@ -14,7 +15,9 @@ use KramKit\Checkout\Model\PostalDirectory;
 use KramKit\Checkout\Model\Availability;
 use KramKit\Checkout\Model\Config;
 use KramKit\Checkout\Model\Details;
+use KramKit\Checkout\Model\ExpressFactory;
 use KramKit\Checkout\Model\GoogleCaptcha;
+use KramKit\Checkout\Model\Markup;
 use KramKit\Checkout\Model\NativeCaptcha;
 use Magento\Catalog\Helper\ImageFactory;
 use Magento\Catalog\Helper\Product\ConfigurationPool;
@@ -31,6 +34,7 @@ use Magento\Tax\Helper\Data as Tax;
 class Checkout extends Template
 {
     private ?array $formDetails = null;
+    private ?array $addressChoices = null;
 
     public function __construct(
         Template\Context $context,
@@ -55,6 +59,8 @@ class Checkout extends Template
         private readonly ImageFactory $images,
         private readonly ConfigurationPool $options,
         private readonly Tax $tax,
+        private readonly ExpressFactory $expressFactory,
+        private readonly AlternativeCheckoutFactory $alternatives,
         array $data = []
     ) {
         parent::__construct($context, $data);
@@ -70,6 +76,47 @@ class Checkout extends Template
         return $this->formDetails ??= $this->getData('state')['details'] ?? $this->details->read($this->quote());
     }
 
+    public function alternatives(): array
+    {
+        $quote = $this->quote();
+        if (!$quote->getCustomerId()) {
+            return [];
+        }
+        $scope = \Magento\Store\Model\ScopeInterface::SCOPE_STORE;
+        $store = $quote->getStoreId();
+        if (!$this->_scopeConfig->isSetFlag('kramkit_checkout/express/multishipping', $scope, $store)
+            && !$this->_scopeConfig->isSetFlag('kramkit_checkout/express/vault', $scope, $store)) {
+            return [];
+        }
+        try {
+            return $this->alternatives->create()->choices($quote);
+        } catch (\Throwable $error) {
+            $this->_logger->warning('Alternative checkout unavailable.', ['type' => $error::class]);
+            return [];
+        }
+    }
+
+    public function expressEnabled(): bool
+    {
+        return $this->_scopeConfig->isSetFlag(
+            'kramkit_checkout/express/enabled',
+            \Magento\Store\Model\ScopeInterface::SCOPE_STORE,
+            $this->quote()->getStoreId()
+        );
+    }
+
+    public function expressOffer(): array
+    {
+        if ($this->expressEnabled()) {
+            try {
+                return $this->expressFactory->create()->offer($this->quote());
+            } catch (\Throwable $error) {
+                $this->_logger->warning('Express checkout unavailable.', ['type' => $error::class]);
+            }
+        }
+        return ['', []];
+    }
+
     public function accountUrl(bool $create): string
     {
         return $this->getUrl($create ? 'customer/account/create' : 'customer/account/login', [
@@ -79,12 +126,27 @@ class Checkout extends Template
 
     public function savedAddresses(): array
     {
-        return $this->addresses->choices($this->quote());
+        return $this->addressChoices ??= $this->addresses->choices($this->quote());
     }
 
     public function locations(): array
     {
         return $this->pickup->locations($this->quote());
+    }
+
+    public function pickupChoices(): ?array
+    {
+        try {
+            return $this->pickup->choices(
+                $this->quote(),
+                $this->details()['pickup'],
+                !empty($this->getData('state')['pickup_requested'])
+            );
+        } catch (\Exception $error) {
+            $this->_logger->warning('Could not load pickup locations.', ['type' => $error::class]);
+            $this->setData('pickup_failed', true);
+            return [];
+        }
     }
 
     public function offersPickup(): bool
@@ -101,6 +163,34 @@ class Checkout extends Template
     {
         $this->assign($params);
         return $this->fetchView($this->getTemplateFile('KramKit_Checkout::' . $name . '.phtml'));
+    }
+
+    /** Only the full document needs these assets. Theme overrides keep their own URLs. */
+    public function inlineAsset(string $path): ?string
+    {
+        return Markup::bundledAsset($this->_assetRepo, $this->getRootDirectory(), $path);
+    }
+
+    /** Load the complete ordered set from the module or let Magento serve every published file. */
+    public function inlineScripts(bool $suggest, bool $pickup): ?string
+    {
+        $files = [];
+        if ($suggest) {
+            $files[] = 'js/suggest.js';
+        }
+        if ($pickup) {
+            $files[] = 'js/pickup.js';
+        }
+        $files[] = 'js/checkout.js';
+        $scripts = [];
+        foreach ($files as $file) {
+            $script = $this->inlineAsset($file);
+            if ($script === null) {
+                return null;
+            }
+            $scripts[] = $script;
+        }
+        return implode("\n;\n", $scripts);
     }
 
     public function needsVerificationScript(): bool

@@ -35,15 +35,15 @@ class AddressForm
         }
         $result = [];
         foreach (['prefix', 'firstname', 'middlename', 'lastname', 'suffix', 'company', 'street', 'city', 'country_id', 'region', 'postcode', 'telephone', 'vat_id', 'fax'] as $code) {
-            $attribute = $this->metadata->getAttributeMetadata($code);
-            if (in_array($code, ['prefix', 'middlename', 'suffix', 'vat_id', 'fax', 'company', 'telephone'], true)
-                && !$attribute->isVisible() && !$attribute->isRequired()) {
-                continue;
-            }
             if ($code === 'vat_id' && !$this->config->isSetFlag(
                 'customer/create_account/vat_frontend_visibility',
                 ScopeInterface::SCOPE_STORE
             )) {
+                continue;
+            }
+            $attribute = $this->metadata->getAttributeMetadata($code);
+            if (in_array($code, ['prefix', 'middlename', 'suffix', 'vat_id', 'fax', 'company', 'telephone'], true)
+                && !$attribute->isVisible() && !$attribute->isRequired()) {
                 continue;
             }
             $max = 255;
@@ -64,8 +64,14 @@ class AddressForm
         }
         $allowed = $this->allowedCountries->getAllowedCountries(ScopeInterface::SCOPE_STORE);
         $result = [];
-        foreach ($this->countryFactory->create()->toOptionArray(false) as $option) {
-            if (is_string($option['value']) && in_array($option['value'], $allowed, true)) {
+        if (!$allowed) {
+            return $this->countryOptions = [];
+        }
+        $countries = $this->countryFactory->create();
+        $countries->addFieldToFilter('country_id', ['in' => array_values($allowed)]);
+        $allowed = array_fill_keys($allowed, true);
+        foreach ($countries->toOptionArray(false) as $option) {
+            if (is_string($option['value']) && isset($allowed[$option['value']])) {
                 $result[$option['value']] = (string)$option['label'];
             }
         }

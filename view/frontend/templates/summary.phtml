@@ -24,7 +24,7 @@ $total = (float)$quote->getGrandTotal();
                 <li>
                     <div class="thumb">
                         <?php if ($row['image']): ?>
-                            <img src="<?= $escaper->escapeUrl($row['image']) ?>" width="60" height="60" alt="">
+                            <img src="<?= $escaper->escapeUrl($row['image']) ?>" width="60" height="60" loading="lazy" decoding="async" alt="">
                         <?php else: ?>
                             <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><path d="M5 12 20 5l15 7v16l-15 7-15-7V12Zm0 0 15 7 15-7m-15 7v16M12 9l15 7v6" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linejoin="round"/></svg>
                         <?php endif ?>

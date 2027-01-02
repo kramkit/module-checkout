@@ -1,0 +1,46 @@
+<?php
+/** @var \Magento\Framework\View\Element\Template $block */
+/** @var \Magento\Framework\Escaper $escaper */
+/** @var \KramKit\Checkout\Model\DateConfirmation $confirmation */
+$confirmation = $block->getData('view_model');
+$success = $confirmation->consumeSuccess();
+if (!$success) {
+    return;
+}
+$request = $success['request'];
+$delivery = $success['delivery'];
+?>
+<script type="text/x-magento-init">
+{
+    "*": {
+        "Magento_Checkout/js/empty-cart": {}
+    }
+}
+</script>
+<?php if ($delivery): ?>
+<p class="kramkit-delivery">
+    <strong><?= $escaper->escapeHtml(__('Delivery method')) ?></strong>
+    <?= $escaper->escapeHtml($delivery['method']) ?>
+    <br><strong><?= $escaper->escapeHtml(__('Order total')) ?></strong>
+    <?= $escaper->escapeHtml($delivery['total']) ?>
+</p>
+<?php if ($delivery['pending']): ?>
+<p class="kramkit-payment-pending">
+    <?= $escaper->escapeHtml(__('We are waiting for payment confirmation. If you have already paid, please do not pay again.')) ?>
+</p>
+<?php endif; ?>
+<?php endif; ?>
+<?php if (!empty($request['location'])): ?>
+<p class="kramkit-pickup-location">
+    <strong><?= $escaper->escapeHtml(__('Pickup location')) ?></strong>
+    <?= $escaper->escapeHtml($request['location']) ?>
+    <br><?= $escaper->escapeHtml(__('Please wait until the store confirms your order is ready for pickup.')) ?>
+</p>
+<?php endif; ?>
+<?php if (!empty($request['date'])): ?>
+<p class="kramkit-requested-date">
+    <strong><?= $escaper->escapeHtml($request['pickup'] ? __('Requested pickup date') : __('Requested delivery date')) ?></strong>
+    <time datetime="<?= $escaper->escapeHtmlAttr($request['date']) ?>"><?= $escaper->escapeHtml($request['display']) ?></time>
+    <br><?= $escaper->escapeHtml(__('We received your request. The date is still subject to availability.')) ?>
+</p>
+<?php endif; ?>

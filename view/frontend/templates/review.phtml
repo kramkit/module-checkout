@@ -58,15 +58,25 @@ $termsText = static function (string $text, bool $isHtml) use ($escaper) {
             </span>
         </label>
     <?php endforeach ?>
-    <?php if ($payment === 'purchaseorder'): ?>
-        <label class="po"><?= $escaper->escapeHtml(__('Purchase order number')) ?>
-            <input name="po_number" maxlength="32" required autocomplete="off" value="<?= $escaper->escapeHtmlAttr($state['po_number'] ?? '') ?>">
+    <?php if ($payment === 'purchaseorder' || !empty($state['methods'][$payment]['reference'])): ?>
+        <?php $required = $payment === 'purchaseorder' || !empty($state['methods'][$payment]['reference_required']); ?>
+        <label class="po">
+            <?= $escaper->escapeHtml(
+                $required ? __('Purchase order number') : __('Purchase order number (optional)')
+            ) ?>
+            <input name="po_number" data-po="<?= $escaper->escapeHtmlAttr($payment) ?>"
+                   maxlength="32" <?= $required ? 'required' : '' ?> autocomplete="off"
+                   value="<?= $escaper->escapeHtmlAttr($state['po_number'] ?? '') ?>">
         </label>
     <?php endif ?>
     <button class="manual link" name="action" value="options" formnovalidate><?= $escaper->escapeHtml(__('Update total')) ?></button>
 </fieldset>
 <?php if (empty($state['methods'][$payment]['before_order'])): ?>
     <?= /* @noEscape */ $block->part('questions') ?>
+<?php elseif (!empty($state['answers']['requested_date'])): ?>
+    <p class="notice" role="status">
+        <?= $escaper->escapeHtml(__('Your preferred date was cleared. This payment method cannot send a date request.')) ?>
+    </p>
 <?php endif ?>
 <?php if (!$hosted && $block->config->showComment()): ?>
     <details class="optional" <?= !empty($extras['comment']) ? 'open' : '' ?>>

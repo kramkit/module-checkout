@@ -5,6 +5,8 @@
 .kk-rule-card > label span { display: block; margin-bottom: 4px; font-weight: 600; }
 .kk-rule-card > label input, .kk-rule-card > label select { width: 100%; max-width: 100%; }
 .kk-rule-card legend { font-weight: 600; }
+.kk-rule-card > code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kk-rule-error { color: #e22626; }
 .kk-rule-days { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; border: 0; padding: 0; margin: 0 0 12px; }
 .kk-rule-days legend { margin-bottom: 5px; }
 .kk-rule-days label { display: inline-flex; align-items: center; gap: 3px; }

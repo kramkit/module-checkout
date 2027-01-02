@@ -3,6 +3,12 @@
     <type name="Magento\Framework\App\FrontControllerInterface">
         <plugin name="kramkit_checkout_entry" type="KramKit\Checkout\Plugin\Entry"/>
     </type>
+    <type name="Magento\Checkout\Controller\Action">
+        <plugin name="kramkit_checkout_scope" type="KramKit\Checkout\Plugin\CheckoutTitle" sortOrder="10000"/>
+    </type>
+    <type name="Magento\Framework\View\Page\Config">
+        <plugin name="kramkit_checkout_title" type="KramKit\Checkout\Plugin\CheckoutTitle" sortOrder="10000"/>
+    </type>
     <type name="KramKit\Checkout\Model\Pickup">
         <arguments>
             <argument name="search" xsi:type="object">KramKit\Checkout\Model\PickupSearch\Proxy</argument>
