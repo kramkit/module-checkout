@@ -32,6 +32,7 @@ class PickupTest extends TestCase
         $pickup = $this->disabled();
         $quote = $this->createStub(Quote::class);
         self::assertFalse($pickup->enabled($quote));
+        self::assertSame([], $pickup->choices($quote, '', true));
         self::assertSame([], $pickup->locations($quote));
         self::assertSame('', $pickup->selected($quote));
     }
@@ -55,8 +56,26 @@ class PickupTest extends TestCase
         $quote = $this->createStub(Quote::class);
         $quote->method('getShippingAddress')->willReturn($address);
         $pickup = $this->disabled();
-        $pickup->verify($quote);
+        self::assertNull($pickup->verify($quote));
         self::assertSame('', $pickup->selected($quote));
+    }
+
+    public function testDeliverySkipsInventoryUntilPickupIsRequestedOrAlreadySelected(): void
+    {
+        $modules = $this->createStub(Manager::class);
+        $modules->method('isEnabled')->willReturn(true);
+        $config = $this->createStub(ScopeConfigInterface::class);
+        $config->method('isSetFlag')->willReturn(true);
+        $quote = $this->createStub(Quote::class);
+        $location = $this->createStub(PickupLocationInterface::class);
+        $location->method('getPickupLocationCode')->willReturn('shop');
+        $location->method('getName')->willReturn('Local store');
+        $search = $this->createMock(PickupSearch::class);
+        $search->expects(self::exactly(2))->method('find')->with($quote)->willReturn([], [$location]);
+        $pickup = new Pickup($config, $modules, $search, $this->createStub(AddressExtensionFactory::class));
+        self::assertNull($pickup->choices($quote, '', false));
+        self::assertSame([], $pickup->choices($quote, '', true));
+        self::assertSame(['shop' => 'Local store'], $pickup->choices($quote, 'shop', false));
     }
 
     public function testEnabledLocationsComeFromSearchResults(): void
@@ -73,6 +92,38 @@ class PickupTest extends TestCase
         $search->method('find')->willReturn([$location]);
         $pickup = new Pickup($config, $modules, $search, $this->createStub(AddressExtensionFactory::class));
         self::assertSame(['shop-1' => 'Main shop, Paris'], $pickup->locations($this->createStub(Quote::class)));
+    }
+
+    public function testConfirmationUsesOnlyTheRevalidatedLocation(): void
+    {
+        $modules = $this->createStub(Manager::class);
+        $modules->method('isEnabled')->willReturn(true);
+        $config = $this->createStub(ScopeConfigInterface::class);
+        $config->method('isSetFlag')->willReturn(true);
+        $location = $this->createStub(PickupLocationInterface::class);
+        $location->method('getPickupLocationCode')->willReturn('shop-1');
+        $location->method('getName')->willReturn('Main shop');
+        $address = $this->createStub(Address::class);
+        $address->method('getShippingMethod')->willReturn('instore_pickup');
+        foreach (['getCountryId' => 'FR', 'getCity' => 'Paris', 'getPostcode' => '75001'] as $method => $value) {
+            $location->method($method)->willReturn($value);
+            $address->method($method)->willReturn($value);
+        }
+        $location->method('getStreet')->willReturn("1 Rue du Marché
+Suite 2");
+        $address->method('getStreet')->willReturn(['1 Rue du Marché', 'Suite 2'], ['Old address']);
+        $quote = $this->createStub(Quote::class);
+        $quote->method('getShippingAddress')->willReturn($address);
+        $search = $this->createStub(PickupSearch::class);
+        $search->method('find')->willReturn([$location]);
+        $pickup = $this->getMockBuilder(Pickup::class)
+            ->setConstructorArgs([$config, $modules, $search, $this->createStub(AddressExtensionFactory::class)])
+            ->onlyMethods(['selected'])->getMock();
+        $pickup->expects(self::exactly(2))->method('selected')->willReturn('shop-1');
+        self::assertSame("Main shop, 1 Rue du Marché
+Suite 2, Paris, 75001", $pickup->verify($quote));
+        $this->expectException(LocalizedException::class);
+        $pickup->verify($quote);
     }
 
     public function testDisabledIntegrationRejectsLocation(): void

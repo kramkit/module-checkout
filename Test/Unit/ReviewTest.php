@@ -10,6 +10,7 @@ use Magento\Framework\Exception\LocalizedException;
 use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Address;
 use Magento\Quote\Model\Quote\Payment;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ReviewTest extends TestCase
@@ -37,6 +38,44 @@ class ReviewTest extends TestCase
         $this->quote->method('__call')->willReturnCallback(fn ($name) => $name === 'getGrandTotal' ? $this->amount : null);
     }
 
+    public function testExpressTicketIsBoundToCartAndSingleUse(): void
+    {
+        $ticket = $this->review->offerExpress($this->quote, ['paypal_express']);
+        self::assertFalse($this->review->claimExpress($this->quote, 'paypal_express', 'other'));
+        self::assertTrue($this->review->claimExpress($this->quote, 'paypal_express', $ticket));
+        self::assertFalse($this->review->claimExpress($this->quote, 'paypal_express', $ticket));
+        $ticket = $this->review->offerExpress($this->quote, ['paypal_express']);
+        $this->amount += 1;
+        self::assertFalse($this->review->claimExpress($this->quote, 'paypal_express', $ticket));
+    }
+
+    public function testExpiredUnlistedAndSupersededWalletsCannotStart(): void
+    {
+        $ticket = $this->review->offerExpress($this->quote, ['paypal_express']);
+        self::assertFalse($this->review->claimExpress($this->quote, 'braintree_googlepay', $ticket));
+        $ticket = $this->review->offerExpress($this->quote, ['paypal_express']);
+        $offer = $this->storage->getData('kramkit_checkout_express');
+        $offer['expires'] = time() - 1;
+        $this->storage->setData('kramkit_checkout_express', $offer);
+        self::assertFalse($this->review->claimExpress($this->quote, 'paypal_express', $ticket));
+        $ticket = $this->review->offerExpress($this->quote, ['paypal_express']);
+        $this->review->issue($this->quote, []);
+        self::assertFalse($this->review->claimExpress($this->quote, 'paypal_express', $ticket));
+    }
+
+    public function testSwitchingToExpressRetiresReviewButPreservesPendingApproval(): void
+    {
+        $review = $this->review->issue($this->quote, []);
+        $ticket = $this->review->offerExpress($this->quote, ['paypal_express']);
+        self::assertSame($review, $this->review->token());
+        self::assertTrue($this->review->claimExpress($this->quote, 'paypal_express', $ticket));
+        self::assertSame('', $this->review->token());
+        $this->review->issue($this->quote, []);
+        $this->review->pause($this->quote, ['method' => 'card']);
+        self::assertSame('', $this->review->offerExpress($this->quote, ['paypal_express']));
+        self::assertSame('card', $this->review->approval($this->quote, [])['method']);
+    }
+
     public function testNewReviewReplacesOldOne(): void
     {
         $expired = $this->review->issue($this->quote, []);
@@ -54,8 +93,72 @@ class ReviewTest extends TestCase
         $this->review->check($this->quote, ['revised terms'], $token);
     }
 
+    public static function rejectedConfirmations(): array
+    {
+        return [
+            ['unchecked'], ['cleared'], ['expired'], ['replaced'], ['changed'], ['awaiting approval'], ['failed check'],
+        ];
+    }
+
+    #[DataProvider('rejectedConfirmations')]
+    public function testBeginRequiresTheSameCheckedReviewForEveryMethod(string $reason): void
+    {
+        $token = $this->review->issue($this->quote, []);
+        if ($reason !== 'unchecked') {
+            $this->review->check($this->quote, [], $token);
+        }
+        $saved = $this->storage->getData('kramkit_checkout_review');
+        switch ($reason) {
+            case 'expired':
+                $saved['expires'] = time();
+                $this->storage->setData('kramkit_checkout_review', $saved);
+                break;
+            case 'replaced':
+                $this->review->issue($this->quote, []);
+                break;
+            case 'changed':
+                $this->amount += 1;
+                break;
+            case 'cleared':
+                $this->review->clear();
+                break;
+            case 'awaiting approval':
+                $this->review->pause($this->quote, ['code' => 'card']);
+                $this->review->approval($this->quote, []);
+                break;
+            case 'failed check':
+                try {
+                    $this->review->check($this->quote, ['revised terms'], $token);
+                    self::fail('Changed terms were accepted.');
+                } catch (LocalizedException) {
+                    self::assertSame($token, $this->review->token());
+                }
+        }
+        $current = $this->review->token();
+        try {
+            $this->review->begin($this->quote);
+            self::fail('Placement started without the current checked review.');
+        } catch (LocalizedException) {
+            self::assertSame($current, $this->review->token());
+            self::assertNull($this->review->verifyBeforeSubmit($this->quote));
+        }
+    }
+
+    public function testLimiterCannotOverwriteANewerReview(): void
+    {
+        $token = $this->review->issue($this->quote, []);
+        $this->review->check($this->quote, [], $token);
+        $this->review->begin($this->quote);
+        $new = $this->review->issue($this->quote, ['changed terms']);
+        $this->review->rejectedByLimiter($this->quote);
+        $this->review->finish();
+        self::assertSame($new, $this->review->token());
+    }
+
     public function testTotalChangeDuringPaymentStopsOrderSubmission(): void
     {
+        $token = $this->review->issue($this->quote, []);
+        $this->review->check($this->quote, [], $token);
         $this->review->begin($this->quote);
         $this->amount = 22.00;
         $this->expectException(LocalizedException::class);
@@ -65,6 +168,7 @@ class ReviewTest extends TestCase
     public function testReviewCannotBeReplayedAfterStartingPayment(): void
     {
         $token = $this->review->issue($this->quote, []);
+        $this->review->check($this->quote, [], $token);
         $this->review->begin($this->quote);
         $this->review->finish();
         $this->review->verifyBeforeSubmit($this->quote);
@@ -79,6 +183,7 @@ class ReviewTest extends TestCase
         self::assertSame($token, $this->review->token());
         self::assertSame($rates, $this->review->rates());
         $note = ['comment' => 'Call at the gate'];
+        $this->review->check($this->quote, [], $token);
         $this->review->begin($this->quote, $note);
         self::assertSame('', $this->review->token());
         self::assertSame([], $this->review->rates());
@@ -142,8 +247,21 @@ class ReviewTest extends TestCase
         $entry = $this->storage->getData('kramkit_checkout_review');
         $entry['expires'] = time() - 1;
         $this->storage->setData('kramkit_checkout_review', $entry);
+        self::assertFalse($this->review->matchesCart($this->quote));
         $this->expectException(LocalizedException::class);
         $this->review->claim($this->quote, [], $entry['approval']['nonce']);
+    }
+
+    public function testOnlyAnUnchangedActiveReviewMatchesTheEstimatedCart(): void
+    {
+        self::assertFalse($this->review->matchesCart($this->quote));
+        $this->review->issue($this->quote, []);
+        self::assertTrue($this->review->matchesCart($this->quote));
+        $this->amount = 20.00;
+        self::assertFalse($this->review->matchesCart($this->quote));
+        $this->amount = 19.99;
+        $this->review->pause($this->quote, ['code' => 'card']);
+        self::assertFalse($this->review->matchesCart($this->quote));
     }
 
     public function testSessionReviewHasLimitedLifetime(): void
@@ -153,6 +271,7 @@ class ReviewTest extends TestCase
         self::assertLessThanOrEqual(time() + 900, $entry['expires']);
         $entry['expires'] = time() - 1;
         $this->storage->setData('kramkit_checkout_review', $entry);
+        self::assertFalse($this->review->matchesCart($this->quote));
         $this->expectException(LocalizedException::class);
         $this->review->check($this->quote, [], $token);
     }
@@ -161,6 +280,7 @@ class ReviewTest extends TestCase
     {
         $token = $this->review->issue($this->quote, ['policy']);
         $saved = $this->storage->getData('kramkit_checkout_review');
+        $this->review->check($this->quote, ['policy'], $token);
         $this->review->begin($this->quote);
         $this->review->rejectedByLimiter($this->quote);
         $this->review->finish();
@@ -170,7 +290,8 @@ class ReviewTest extends TestCase
 
     public function testLimiterCannotRestoreAChangedCart(): void
     {
-        $this->review->issue($this->quote, []);
+        $token = $this->review->issue($this->quote, []);
+        $this->review->check($this->quote, [], $token);
         $this->review->begin($this->quote);
         $this->amount += 5;
         $this->review->rejectedByLimiter($this->quote);

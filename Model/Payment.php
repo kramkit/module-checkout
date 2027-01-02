@@ -32,23 +32,26 @@ class Payment
         private readonly HostedMethods $hosted,
         private readonly OrderFields $questions,
         private readonly PaymentProcessingRateLimiterInterface $limiter,
-        private readonly Review $review
+        private readonly Review $review,
+        private readonly DateConfirmation $confirmation,
+        private readonly OrderRecovery $recovery
     ) {
     }
 
-    public function options(Quote $quote): array
+    public function options(Quote $quote, ?array $available = null): array
     {
         $options = [];
         $requiresAnswers = null;
-        $allowed = $this->config->allowedPayments();
-        foreach ($this->methods->getList($quote->getId()) as $method) {
+        $store = (int)$quote->getStoreId();
+        $pickup = !$quote->isVirtual() && $quote->getShippingAddress()->getShippingMethod() === 'instore_pickup';
+        $allowed = $pickup ? $this->config->allowedPickupPayments($store) : $this->config->allowedPayments($store);
+        foreach ($available ?? $this->methods->getList($quote->getId()) as $method) {
             $code = $method->getCode();
             if (!in_array($code, $allowed, true) || (($code === 'free') !== ((float)$quote->getGrandTotal() == 0.0))) {
                 continue;
             }
             $hosted = !$this->config->isDirect($code);
-            if ($hosted && (!$this->hosted->eligible($quote, $code)
-                || $quote->getShippingAddress()->getShippingMethod() === 'instore_pickup')) {
+            if ($hosted && !$this->hosted->eligible($quote, $code)) {
                 continue;
             }
             if ($hosted && $this->hosted->interactive($code) && !$quote->getStore()->isCurrentlySecure()) {
@@ -70,29 +73,43 @@ class Payment
                     $payee ? __('Make payable to %1', $payee) : '', $address,
                 ]));
             }
+            $provider = $this->config->provider($code);
+            $details = $provider?->describe($quote);
+            if ($provider && $details === null) {
+                continue;
+            }
             $options[$code] = [
                 'hosted' => $hosted,
                 'before_order' => $beforeOrder,
                 'title' => (string)$method->getTitle(),
-                'instructions' => $instructions,
+                'instructions' => $details['instructions'] ?? $instructions,
             ];
+            if ($details !== null) {
+                $options[$code]['reference'] = true;
+                $options[$code]['reference_required'] = $details['reference_required'];
+                $options[$code]['revision'] = $details['revision'];
+            }
         }
         return $options;
     }
 
-    public function select(Quote $quote, string $choice): array
+    /** Only the first selection may use the methods returned by the current shipping save. */
+    public function select(Quote $quote, string $choice, ?array $available = null): array
     {
-        $options = $this->options($quote);
+        $options = $this->options($quote, $available);
         if (!$options) {
             throw new LocalizedException(__('Use standard checkout to see the available payment options for this order.'));
         }
         $previous = (string)$quote->getPayment()->getMethod();
-        $code = MethodChoice::resolve($options, $choice, $previous, $this->config->defaultPayment());
+        $default = isset($options[$choice]) || isset($options[$previous]) ? '' : $this->config->defaultPayment();
+        $code = MethodChoice::resolve($options, $choice, $previous, $default);
         if ($previous !== $code) {
             // Recalculate payment-dependent discounts before the shopper confirms the amount.
             if ($previous !== '' && !$this->config->isDirect($previous)) {
                 $this->discard($quote, $previous);
             }
+            // Never carry the previous method's PO into a different payment.
+            $quote->getPayment()->setPoNumber(null);
             $quote->getPayment()->setMethod($code);
             $address = $quote->isVirtual() ? $quote->getBillingAddress() : $quote->getShippingAddress();
             $address->setPaymentMethod($code);
@@ -107,10 +124,21 @@ class Payment
         return [$quote, $options];
     }
 
+    /** Fetch fresh Magento eligibility without preparing every other gateway for display. */
+    private function selectedOption(Quote $quote, string $code): ?array
+    {
+        foreach ($this->methods->getList($quote->getId()) as $method) {
+            if ($method->getCode() === $code) {
+                return $this->options($quote, [$method])[$code] ?? null;
+            }
+        }
+        return null;
+    }
+
     public function place(Quote $quote, array $accepted, string $poNumber, array $extras): ?array
     {
         $code = (string)$quote->getPayment()->getMethod();
-        $option = $this->options($quote)[$code] ?? null;
+        $option = $this->selectedOption($quote, $code);
         if (!$option) {
             throw new LocalizedException(__('This payment method is no longer available.'));
         }
@@ -122,12 +150,12 @@ class Payment
         $next = null;
         $data = [];
         $answers = '';
+        $date = null;
         if (!$option['before_order']) {
-            $answers = $this->questions->answers(
-                $this->questions->fields($quote),
-                $extras['questions_version'] ?? '',
-                $extras['answers'] ?? []
-            );
+            $fields = $this->questions->fields($quote);
+            $values = $extras['answers'] ?? [];
+            $answers = $this->questions->answers($fields, $extras['questions_version'] ?? '', $values);
+            $date = $this->confirmation->selection($fields, $values);
         }
         $revision = $extras['questions_version'] ?? '';
         unset($extras['answers'], $extras['questions_version']);
@@ -140,6 +168,7 @@ class Payment
                     ? ['route' => $route, 'params' => []]
                     : $this->hosted->prepare($quote, $code);
                 $this->review->clear();
+                $this->confirmation->rememberCart($quote);
                 return $next;
             }
             $provider = $this->hosted->interactive($code);
@@ -152,6 +181,7 @@ class Payment
                     }
                     $this->review->pause($quote, [
                         'code' => $code, 'ids' => $ids, 'details' => $answers, 'revision' => $revision,
+                        'requested_date' => $date,
                         'public' => $settings['public'], 'private' => $settings['private'],
                         'verification' => $this->config->googleType(GoogleCaptcha::ORDER, (int)$quote->getStoreId()),
                     ]);
@@ -163,10 +193,11 @@ class Payment
             $next = $this->hosted->prepare($quote, $code);
             $data = $next['additional_data'] ?? $this->hosted->orderData($quote, $code);
             unset($next['additional_data']);
-            $extras = [];
+            // Keep only the location revalidated by Pickup, never optional direct-order inputs.
+            $extras = ['pickup_location' => $extras['pickup_location'] ?? null];
         }
         $extras['order_details'] = $answers;
-        $this->submit($quote, $code, $ids, $data, $extras, $poNumber);
+        $this->submit($quote, $code, $ids, $data, $extras, $poNumber, $date);
         return $next;
     }
 
@@ -189,7 +220,7 @@ class Payment
         $approval = $this->review->claim($quote, $terms, $nonce);
         $code = $approval['code'];
         $provider = $this->hosted->interactive($code);
-        if (!$provider || $quote->getPayment()->getMethod() !== $code || !isset($this->options($quote)[$code])
+        if (!$provider || $quote->getPayment()->getMethod() !== $code || !$this->selectedOption($quote, $code)
             || !$this->agreements->isValid($approval['ids'])
             || $approval['verification'] !== $this->config->googleType(GoogleCaptcha::ORDER, (int)$quote->getStoreId())
             || $approval['revision'] !== $this->questions->signature($this->questions->fields($quote))) {
@@ -201,7 +232,15 @@ class Payment
         }
         $next = $this->hosted->afterApproval($quote, $code);
         $this->review->check($quote, $terms, $this->review->token());
-        $this->submit($quote, $code, $approval['ids'], $data, ['order_details' => $approval['details']], '');
+        $this->submit(
+            $quote,
+            $code,
+            $approval['ids'],
+            $data,
+            ['order_details' => $approval['details']],
+            '',
+            $approval['requested_date'] ?? null
+        );
         return $next;
     }
 
@@ -211,7 +250,8 @@ class Payment
         array $ids,
         array $data,
         array $extras,
-        string $poNumber
+        string $poNumber,
+        ?array $date
     ): void {
         $payment = $this->payments->create();
         if ($data) {
@@ -223,16 +263,18 @@ class Payment
                 throw new LocalizedException(__('Enter a valid purchase order number of up to 32 characters.'));
             }
             $payment->setPoNumber($number);
+        } elseif ($provider = $this->config->provider($code)) {
+            $payment->setPoNumber($provider->reference($quote, $poNumber));
         }
         $payment->setMethod($code);
         $payment->setExtensionAttributes($this->extensions->create()->setAgreementIds($ids));
         $id = (int)$quote->getId();
-        $this->review->begin($quote, $extras);
+        $this->review->begin($quote, $extras, $payment->getPoNumber());
         try {
             if ($quote->getCustomerId()) {
-                $this->customer->savePaymentInformationAndPlaceOrder($id, $payment);
+                $orderId = $this->customer->savePaymentInformationAndPlaceOrder($id, $payment);
             } else {
-                $this->guest->savePaymentInformationAndPlaceOrder(
+                $orderId = $this->guest->savePaymentInformationAndPlaceOrder(
                     $this->mask->execute($id),
                     $quote->getBillingAddress()->getEmail(),
                     $payment
@@ -241,8 +283,14 @@ class Payment
         } catch (PaymentProcessingRateLimitExceededException $error) {
             $this->review->rejectedByLimiter($quote);
             throw $error;
+        } catch (\Exception $error) {
+            $orderId = $this->recovery->confirmed($quote, $code, $error);
+            if (!$orderId) {
+                throw $error;
+            }
         } finally {
             $this->review->finish();
         }
+        $this->confirmation->remember($quote, (int)$orderId, $date, $extras['pickup_location'] ?? null);
     }
 }

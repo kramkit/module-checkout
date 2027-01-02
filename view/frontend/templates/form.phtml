@@ -10,6 +10,12 @@ $details = $block->details();
       <?php if ($block->postalDirectory->enabled()): ?>
           data-suggest="<?= $escaper->escapeUrl($block->getUrl('checkout/kramkit/suggest')) ?>"
           data-suggest-label="<?= $escaper->escapeHtmlAttr(__('Address suggestions')) ?>"
+          <?php if ($block->postalDirectory->localEnabled()): ?>data-suggest-local="1"<?php endif ?>
+          <?php if ($block->postalDirectory->streetEnabled()): ?>
+              data-suggest-street="1"
+              data-suggest-pending="<?= $escaper->escapeHtmlAttr(__('Looking up address…')) ?>"
+              data-suggest-failure="<?= $escaper->escapeHtmlAttr(__('Could not fill this address. Enter it manually or search again.')) ?>"
+          <?php endif ?>
       <?php endif ?>
       data-failure="<?= $escaper->escapeHtmlAttr(__('Could not update checkout. Check your connection and try again.')) ?>">
     <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($block->key()) ?>">
@@ -22,14 +28,48 @@ $details = $block->details();
     </div>
     <div class="flow">
         <p class="error" role="alert" tabindex="-1" <?= !isset($state['error']) ? 'hidden' : '' ?>><?= $escaper->escapeHtml($state['error'] ?? '') ?></p>
+        <button type="button" class="link retry" hidden><?= $escaper->escapeHtml(__('Retry update')) ?></button>
         <?php if (isset($state['notice'])): ?>
             <p class="notice" role="status"><?= $escaper->escapeHtml($state['notice']) ?></p>
         <?php endif ?>
         <?php if ($review): ?>
             <?= /* @noEscape */ $block->part('review', ['details' => $details]) ?>
         <?php else: ?>
-            <?php $locations = $block->locations(); ?>
+            <?php $locations = $block->pickupChoices(); ?>
             <div id="entry">
+                <?php [$ticket, $wallets] = $block->expressOffer(); ?>
+                <?php $alternatives = $details['pickup'] === '' ? $block->alternatives() : []; ?>
+                <?php if ($wallets && $details['pickup'] === ''): ?>
+                    <section class="wallets">
+                        <h2><?= $escaper->escapeHtml(__('Express checkout')) ?></h2>
+                        <?php foreach ($wallets as $code => $label): ?>
+                            <button type="submit" name="wallet" form="express-start"
+                                    value="<?= $escaper->escapeHtmlAttr($code . ':' . $ticket) ?>">
+                                <?= $escaper->escapeHtml(__('Continue with %1', $label)) ?>
+                            </button>
+                        <?php endforeach ?>
+                        <small><?= $escaper->escapeHtml(__('Your wallet supplies your details. You can also complete the form below.')) ?></small>
+                    </section>
+                <?php endif ?>
+                <?php if ($quote->getCustomerId() && $details['pickup'] === '' && !empty($details['address']['firstname'])
+                    && !empty($details['address']['street'][0]) && empty($state['error'])): ?>
+                    <button class="saved-review link" type="submit" name="action" value="review">
+                        <?= $escaper->escapeHtml(__('Review saved address')) ?>
+                        <small><?= $escaper->escapeHtml(implode(', ', array_filter([
+                            $details['address']['street'][0], $details['address']['city'], $details['address']['postcode'],
+                        ]))) ?></small>
+                    </button>
+                <?php endif ?>
+                <?php if (!empty($alternatives['vault'])): ?>
+                    <a class="standard" href="<?= $escaper->escapeUrl($block->getUrl('checkout', ['_secure' => true, '_query' => ['standard' => 1]])) ?>">
+                        <?= $escaper->escapeHtml(__('Use a saved payment method in standard checkout')) ?>
+                    </a>
+                <?php endif ?>
+                <?php if (!empty($alternatives['multishipping'])): ?>
+                    <a class="standard" href="<?= $escaper->escapeUrl($block->getUrl('multishipping/checkout', ['_secure' => true])) ?>">
+                        <?= $escaper->escapeHtml(__('Ship to multiple addresses')) ?>
+                    </a>
+                <?php endif ?>
                 <section>
                     <div class="heading">
                         <h2><?= $escaper->escapeHtml(__('Contact')) ?></h2>
@@ -48,7 +88,20 @@ $details = $block->details();
                     </label>
                 </section>
                 <section>
-                    <?php if ($locations): ?>
+                    <?php $missingPickup = $details['pickup'] !== '' && !isset($locations[$details['pickup']]); ?>
+                    <?php if ($missingPickup || ($locations === [] && !empty($state['pickup_requested']))): ?>
+                        <p role="status" id="pickup-result" tabindex="-1">
+                            <?= $escaper->escapeHtml($block->getData('pickup_failed')
+                                ? __('Could not check pickup availability. Try again or choose delivery.')
+                                : __('Pickup is unavailable for this selection. Choose another option.')) ?>
+                        </p>
+                    <?php endif ?>
+                    <?php if ($locations === null || (!$locations && !empty($state['pickup_requested']) && $block->offersPickup())): ?>
+                        <button class="link pickup" type="submit" name="action" value="locations" formnovalidate>
+                            <?= $escaper->escapeHtml(__('Check store pickup locations')) ?>
+                        </button>
+                    <?php endif ?>
+                    <?php if ($locations || $missingPickup): ?>
                         <?php if (count($locations) > 5): ?>
                             <div class="pickup-filter" hidden data-count="<?= $escaper->escapeHtmlAttr(__('Matching locations %1')) ?>">
                                 <label><?= $escaper->escapeHtml(__('Find a pickup location')) ?>
@@ -59,6 +112,11 @@ $details = $block->details();
                         <?php endif ?>
                         <label class="pickup"><?= $escaper->escapeHtml(__('How would you like to receive your order?')) ?>
                             <select name="pickup" id="pickup">
+                                <?php if ($missingPickup): ?>
+                                    <option value="<?= $escaper->escapeHtmlAttr($details['pickup']) ?>" selected>
+                                        <?= $escaper->escapeHtml(__('Previous pickup location unavailable')) ?>
+                                    </option>
+                                <?php endif ?>
                                 <option value=""><?= $escaper->escapeHtml(__('Deliver to my address')) ?></option>
                                 <?php foreach ($locations as $id => $label): ?>
                                     <option value="<?= $escaper->escapeHtmlAttr($id) ?>" <?= (string)$id === $details['pickup'] ? 'selected' : '' ?>><?= $escaper->escapeHtml(__('Collect at %1', $label)) ?></option>
@@ -85,6 +143,9 @@ $details = $block->details();
                 <button class="primary" name="action" value="review"><?= $escaper->escapeHtml(__('Review order')) ?><span aria-hidden="true">→</span></button>
             </div>
         <?php endif ?>
+        <button type="submit" class="link review-quantity" value="locate" formnovalidate hidden>
+            <?= $escaper->escapeHtml(__('Review quantity changes in the order summary')) ?>
+        </button>
         <a class="standard" href="<?= $escaper->escapeUrl($block->getUrl('checkout', ['_query' => ['standard' => 1]])) ?>"><?= $escaper->escapeHtml(__('More payment options in standard checkout')) ?></a>
     </div>
     <?= /* @noEscape */ $block->part('summary') ?>

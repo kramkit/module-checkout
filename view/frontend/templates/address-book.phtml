@@ -3,10 +3,10 @@
 /** @var \Magento\Framework\Escaper $escaper */
 /** @var string $group */
 /** @var array $details */
-$choices = $block->savedAddresses();
 ?>
 <?php if ($block->quote()->getCustomerId()): ?>
 <div class="address-book">
+    <?php $choices = $block->savedAddresses(); ?>
     <?php if ($choices): ?>
     <label><?= $escaper->escapeHtml(__('Saved addresses')) ?>
         <select class="saved-address" name="saved_<?= $escaper->escapeHtmlAttr($group) ?>">

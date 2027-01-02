@@ -5,21 +5,44 @@ namespace KramKit\Checkout\Model;
 
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Phrase;
+use Magento\Quote\Model\Quote;
 use Magento\Store\Model\ScopeInterface;
 
 class Config
 {
     private const PREFIX = 'kramkit_checkout/general/';
     private const DEFAULT_ACCENT = '#125b50';
-    private const PAYMENTS = ['checkmo', 'banktransfer', 'cashondelivery', 'purchaseorder', 'free'];
 
-    public function __construct(private readonly ScopeConfigInterface $config, private readonly HostedMethods $hosted)
+    /** @var DirectMethods */
+    private readonly DirectMethods $direct;
+
+    public function __construct(
+        private readonly ScopeConfigInterface $config,
+        private readonly HostedMethods $hosted,
+        ?DirectMethods $direct = null
+    ) {
+        $this->direct = $direct ?? new DirectMethods();
+    }
+
+    /**
+     * Resolve an installed direct extension without expanding the hosted catalog.
+     *
+     * @param string $code
+     * @return \KramKit\Checkout\Api\DirectPaymentInterface|null
+     */
+    public function provider(string $code): ?\KramKit\Checkout\Api\DirectPaymentInterface
     {
+        return $this->direct->get($code);
     }
 
     public function isEnabled(?int $store = null): bool
     {
         return $this->config->isSetFlag(self::PREFIX . 'enabled', ScopeInterface::SCOPE_STORE, $store);
+    }
+
+    public function deferLayout(): bool
+    {
+        return $this->config->isSetFlag(self::PREFIX . 'defer_layout', ScopeInterface::SCOPE_STORE);
     }
 
     public function showCoupon(?int $store = null): bool
@@ -56,8 +79,10 @@ class Config
     private function selectedMethods(?int $store): \Generator
     {
         $selected = $this->selectedPayments($store);
-        yield from array_intersect(self::PAYMENTS, $selected);
-        $hosted = array_diff($selected, self::PAYMENTS, ['']);
+        yield from array_intersect(DirectMethods::BUILT_IN, $selected);
+        $providers = $this->direct->codes();
+        yield from array_intersect($providers, $selected);
+        $hosted = array_diff($selected, DirectMethods::BUILT_IN, $providers, ['']);
         if ($hosted) {
             yield from array_intersect(array_keys($this->hosted->labels()), $hosted);
         }
@@ -68,19 +93,33 @@ class Config
         return iterator_to_array($this->selectedMethods($store), false);
     }
 
+    public function allowedPickupPayments(int $store): array
+    {
+        $selected = array_map('trim', explode(',', (string)$this->value('pickup_hosted_payments', $store)));
+        return array_values(array_filter(
+            $this->allowedPayments($store),
+            fn (string $code): bool => $this->isDirect($code)
+                || (in_array($code, $selected, true) && $this->hosted->flow($code) === 'after')
+        ));
+    }
+
     public function supportedPayments(): array
     {
-        return array_unique(array_merge(self::PAYMENTS, array_keys($this->hosted->labels())));
+        return array_unique(array_merge(
+            DirectMethods::BUILT_IN,
+            $this->direct->codes(),
+            array_keys($this->hosted->labels())
+        ));
     }
 
     public function isDirect(string $code): bool
     {
-        return in_array($code, self::PAYMENTS, true);
+        return in_array($code, DirectMethods::BUILT_IN, true) || $this->provider($code) !== null;
     }
 
     public function hostedRoute(string $code): ?string
     {
-        return in_array($code, self::PAYMENTS, true) ? null : $this->hosted->route($code);
+        return $this->isDirect($code) ? null : $this->hosted->route($code);
     }
 
     public function paymentGuidance(string $code, int $store): ?Phrase
@@ -154,10 +193,14 @@ class Config
         }
     }
 
-    public function hasActivePayment(int $store, bool $allowFree): bool
+    public function hasActivePayment(int $store, bool $allowFree, ?Quote $quote = null): bool
     {
         foreach ($this->enabledMethods($store) as $code) {
             if ($allowFree || $code !== 'free') {
+                $provider = $this->provider($code);
+                if ($quote && $provider && $provider->describe($quote) === null) {
+                    continue;
+                }
                 return true;
             }
         }

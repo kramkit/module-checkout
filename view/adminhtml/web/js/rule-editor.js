@@ -1,9 +1,51 @@
-define([], function () {
+define(['jquery', 'mage/validation'], function ($) {
     'use strict';
+
+    function trimBlackout(value) {
+        return value.replace(/^[ \t\v\x00]+|[ \t\v\x00]+$/g, '');
+    }
+
+    function validDate(value) {
+        if (value.length !== 10 || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) || value.slice(0, 4) === '0000') {
+            return false;
+        }
+        var date = new Date(value + 'T00:00:00Z');
+        return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    }
+
+    function blackoutError(parts) {
+        var method = parts[0], start = parts[1], end = parts[2];
+        if (method !== '*' && (!method || /[^a-zA-Z0-9_.-]/.test(method))) {
+            return 'invalidMethod';
+        }
+        if (!validDate(start)) {
+            return 'invalidStartDate';
+        }
+        return end && (!validDate(end) || end < start) ? 'invalidEndDate' : '';
+    }
+
+    function parseBlackouts(value) {
+        return value.split(/[,\r\n]+/).filter(function (entry) {
+            return trimBlackout(entry) !== '';
+        }).map(function (entry) {
+            var parts = entry.split('|').map(trimBlackout), dates, values = null;
+            if (parts.length === 1) {
+                parts.unshift('*');
+            }
+            if (parts.length === 2) {
+                dates = parts[1].split('..').map(trimBlackout);
+                if (dates.length <= 2 && (dates.length === 1 || dates[1])) {
+                    values = [parts[0], dates[0], dates[1] || ''];
+                }
+            }
+            return {source: entry, values: values && !blackoutError(values) ? values : null};
+        });
+    }
 
     return function (config, root) {
         var input = document.getElementById(config.inputId), text = config.text,
-            calendar = config.type === 'calendar', advanced = false, lines = [];
+            calendar = config.type === 'calendar', blackouts = config.type === 'blackouts',
+            advanced = false, lines = [], blackoutRows = [];
 
         function button(label, action) {
             var element = document.createElement('button');
@@ -14,7 +56,8 @@ define([], function () {
         }
 
         function write() {
-            input.value = lines.join('\n');
+            var entries = blackouts ? blackoutRows.map(function (row) { return row.source; }).filter(Boolean) : lines;
+            input.value = entries.join('\n');
             input.dispatchEvent(new Event('change', {bubbles: true}));
         }
 
@@ -28,6 +71,10 @@ define([], function () {
             control.placeholder = placeholder || '';
             control.disabled = input.disabled;
             control.addEventListener('input', function () {
+                if (blackouts) {
+                    onChange(control.value);
+                    return;
+                }
                 var invalid = /[|\r\n]/.test(control.value);
                 control.setCustomValidity(invalid ? text.separator : '');
                 if (!invalid) {
@@ -37,6 +84,76 @@ define([], function () {
             wrapper.appendChild(caption);
             wrapper.appendChild(control);
             container.appendChild(wrapper);
+            return control;
+        }
+
+        function renderBlackout(row, index) {
+            var card = document.createElement('fieldset'), title = document.createElement('legend'),
+                message = document.createElement('p'), controls, original, remove;
+
+            card.className = 'kk-rule-card';
+            card.disabled = input.disabled;
+            title.textContent = text.blackout.replace('%1', String(index + 1));
+            card.appendChild(title);
+
+            if (row.values) {
+                controls = [
+                    field(card, text.method, row.values[0], text.anyMethod, function (value) { update(0, value); }),
+                    field(card, text.startDate, row.values[1], '', function (value) { update(1, value); }, 'date'),
+                    field(card, text.endDate, row.values[2], '', function (value) { update(2, value); }, 'date')
+                ];
+                message.setAttribute('aria-live', 'polite');
+                message.className = 'kk-rule-error';
+                row.validate = validate;
+                validate();
+            } else {
+                message.textContent = text.unsupported;
+                original = document.createElement('code');
+                original.textContent = row.source;
+                card.appendChild(original);
+            }
+            card.appendChild(message);
+            remove = button(text.remove, function () {
+                blackoutRows.splice(index, 1);
+                write();
+                render();
+                root.querySelector('button').focus();
+            });
+            remove.disabled = input.disabled;
+            card.appendChild(remove);
+            root.appendChild(card);
+
+            function validate(focus) {
+                var error = blackoutError(row.values),
+                    invalidFields = ['invalidMethod', 'invalidStartDate', 'invalidEndDate'];
+                if (!error && controls[1].validity.badInput) {
+                    error = 'invalidStartDate';
+                }
+                if (!error && (row.incompleteEnd || controls[2].validity.badInput)) {
+                    error = 'invalidEndDate';
+                }
+                message.textContent = error ? text[error] : '';
+                message.hidden = !error;
+                controls.forEach(function (control, index) {
+                    control.setAttribute('aria-invalid', String(invalidFields[index] === error));
+                });
+                if (error && focus) {
+                    controls[invalidFields.indexOf(error)].focus();
+                }
+                return !error;
+            }
+
+            function update(part, value) {
+                row.values[part] = trimBlackout(value);
+                if (part === 2) {
+                    row.incompleteEnd = controls[2].validity.badInput;
+                }
+                if (validate()) {
+                    row.source = (row.values[0] === '*' ? '' : row.values[0] + '|') + row.values[1] +
+                        (row.values[2] ? '..' + row.values[2] : '');
+                    write();
+                }
+            }
         }
 
         function render() {
@@ -44,15 +161,32 @@ define([], function () {
             root.className = 'kk-rule-editor';
             input.hidden = !advanced;
             var toggle = button(advanced ? text.done : text.advanced, function () {
+                if (blackouts && !advanced && !input.disabled && blackoutRows.some(function (row) {
+                    return row.values && !row.validate(true);
+                })) {
+                    return;
+                }
                 advanced = !advanced;
                 if (!advanced) {
-                    lines = input.value === '' ? [] : input.value.split(/\r?\n/);
+                    read();
                 }
                 render();
                 root.querySelector('button').focus();
             });
             root.appendChild(toggle);
             if (advanced) {
+                return;
+            }
+            if (blackouts) {
+                blackoutRows.forEach(renderBlackout);
+                var addBlackout = button(text.addBlackout, function () {
+                    blackoutRows.push({source: '', values: ['*', '', '']});
+                    render();
+                    var cards = root.querySelectorAll('.kk-rule-card');
+                    cards[cards.length - 1].querySelector('input[type="date"]').focus();
+                });
+                addBlackout.disabled = input.disabled;
+                root.appendChild(addBlackout);
                 return;
             }
             lines.forEach(function (line, index) {
@@ -149,7 +283,28 @@ define([], function () {
             root.appendChild(add);
         }
 
-        lines = input.value === '' ? [] : input.value.split(/\r?\n/);
+        function read() {
+            if (blackouts) {
+                blackoutRows = parseBlackouts(input.value);
+            } else {
+                lines = input.value === '' ? [] : input.value.split(/\r?\n/);
+            }
+        }
+
+        if (blackouts) {
+            $.validator.addMethod('validate-kk-blackouts', function () {
+                if (input.disabled) {
+                    return true;
+                }
+                var rows = advanced ? parseBlackouts(input.value) : blackoutRows;
+                return rows.every(function (row) {
+                    return row.values && (advanced || row.validate());
+                });
+            }, text.invalidBlackouts);
+            input.classList.add('validate-kk-blackouts');
+        }
+
+        read();
         render();
         new MutationObserver(function () { render(); }).observe(input, {attributes: true, attributeFilter: ['disabled']});
     };

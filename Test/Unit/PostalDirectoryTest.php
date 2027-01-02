@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace KramKit\Checkout\Test\Unit;
 
 use KramKit\Checkout\Model\AddressForm;
+use KramKit\Checkout\Model\AddressLookup\Settings;
 use KramKit\Checkout\Model\PostalDirectory;
 use Magento\Directory\Model\ResourceModel\Region\Collection;
 use Magento\Directory\Model\ResourceModel\Region\CollectionFactory;
@@ -23,7 +24,7 @@ class PostalDirectoryTest extends TestCase
         $collection->method('getIterator')->willReturn(new \ArrayIterator([]));
         $factory = $this->createStub(CollectionFactory::class);
         $factory->method('create')->willReturn($collection);
-        $directory = new PostalDirectory($config, $form, $factory);
+        $directory = new PostalDirectory($config, $form, $factory, $this->createStub(Settings::class));
         self::assertTrue($directory->enabled());
         self::assertSame([], $directory->suggest('US', '1'));
         self::assertSame([], $directory->suggest('CA', '10'));

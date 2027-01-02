@@ -34,7 +34,8 @@ class Availability
         }
         return $this->config->hasActivePayment(
             (int)$quote->getStoreId(),
-            (float)$quote->getGrandTotal() <= 0
+            (float)$quote->getGrandTotal() <= 0,
+            $quote
         ) ? $quote : null;
     }
 

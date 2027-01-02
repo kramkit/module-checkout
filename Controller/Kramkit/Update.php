@@ -59,19 +59,25 @@ class Update implements HttpPostActionInterface
         }
         $post = $this->request->getPostValue();
         $action = is_string($post['action'] ?? null) ? $post['action'] : '';
-        $state = ['details' => $this->details->read($quote, $post)];
+        // A mobile review posts choices only. Build address fields on demand if placement fails.
+        $state = ['pickup_requested' => $action === 'locations' || isset($post['pickup'])];
+        if (isset($post['address']) || !in_array($action, ['options', 'place'], true)) {
+            $state['details'] = $this->details->read($quote, $post);
+        }
         $token = is_string($post['review'] ?? null) ? $post['review'] : '';
         $shipping = is_string($post['shipping'] ?? null) ? $post['shipping'] : '';
         $method = is_string($post['payment'] ?? null) ? $post['payment'] : '';
         $before = (float)$quote->getGrandTotal();
         $number = is_string($post['po_number'] ?? null) ? $post['po_number'] : '';
-        $state['po_number'] = mb_substr($number, 0, 32);
+        // A payment change posts the old form. Only echo its PO for the same selected method.
+        $referenceMethod = (string)$quote->getPayment()->getMethod();
+        $state['po_number'] = mb_check_encoding($number, 'UTF-8') ? mb_substr($number, 0, 64) : '';
         $state['extras'] = $this->extras->read($quote, $post);
         $state['answers'] = is_array($post['answers'] ?? null) ? array_filter($post['answers'], 'is_string') : [];
         $state['coupon'] = is_string($post['coupon'] ?? null) ? mb_substr($post['coupon'], 0, 255) : '';
         $state['couponOpen'] = $action === 'apply' || $action === 'refresh_captcha:' . NativeCaptcha::COUPON;
         try {
-            if (in_array($action, ['fields', 'edit', 'load_address', 'load_billing'], true)) {
+            if (in_array($action, ['fields', 'edit', 'locations', 'load_address', 'load_billing'], true)) {
                 if ($action === 'load_address' || $action === 'load_billing') {
                     $post = $this->book->apply($quote, $post, substr($action, 5));
                     $state['details'] = $this->details->read($quote, $post);
@@ -91,8 +97,8 @@ class Update implements HttpPostActionInterface
                         throw $error;
                     }
                 }
-                $state['details'] = $this->details->read($quote);
                 if ($action !== 'place') {
+                    $state['details'] = $this->details->read($quote);
                     $address = $quote->isVirtual() ? $quote->getBillingAddress() : $quote->getShippingAddress();
                     foreach ($address->getTotals() as $code => $total) {
                         if (is_numeric($total->getValue())) {
@@ -125,6 +131,9 @@ class Update implements HttpPostActionInterface
                 $quote = $this->carts->getActive((int)$quote->getId());
                 $state['notice'] = __('Cart updated.');
             } elseif ($action === 'place') {
+                if (array_key_exists('po_number', $post) && !is_string($post['po_number'])) {
+                    throw new LocalizedException(__('Enter a valid purchase order number.'));
+                }
                 if ($shipping !== (string)$quote->getShippingAddress()->getShippingMethod()
                     || $method !== $quote->getPayment()->getMethod()) {
                     throw new LocalizedException(__('Update your delivery and payment choices before placing the order.'));
@@ -135,7 +144,7 @@ class Update implements HttpPostActionInterface
                         throw new LocalizedException(__('Update the quantity in your order summary first.'));
                     }
                 }
-                $this->pickup->verify($quote);
+                $state['extras']['pickup_location'] = $this->pickup->verify($quote);
                 $this->native->validateInput(NativeCaptcha::PAYMENT, $post['captcha'] ?? null);
                 $this->google->verify(GoogleCaptcha::ORDER, $post['verification'] ?? null);
                 $state['extras']['answers'] = $post['answers'] ?? [];
@@ -170,9 +179,21 @@ class Update implements HttpPostActionInterface
             }
             $details = $state['details'];
             [$billTo, $shipTo] = $this->details->validate($details, $quote->isVirtual(), $quote);
-            [$quote, $rates] = $this->delivery->save($quote, $billTo, $shipTo, $shipping, $details['pickup']);
+            $paymentChange = $action === 'options' && $method !== '' && $method !== $referenceMethod
+                && !isset($post['address']) && !isset($post['billing']);
+            [$quote, $rates, $available] = $this->delivery->save(
+                $quote,
+                $billTo,
+                $shipTo,
+                $shipping,
+                $details['pickup'],
+                $paymentChange ? $this->review : null
+            );
             $this->details->verifySaved($quote, $details);
-            [$quote, $methods] = $this->payment->select($quote, $method);
+            [$quote, $methods] = $this->payment->select($quote, $method, $available);
+            if ($referenceMethod !== (string)$quote->getPayment()->getMethod()) {
+                $state['po_number'] = '';
+            }
             if (($method !== '' && !isset($methods[$method])) || ($shipping !== '' && !isset($rates[$shipping]))) {
                 $state['notice'] = trim(($state['notice'] ?? '') . ' ' . __(
                     'An earlier option is unavailable. Check your delivery, payment and total before ordering.'
@@ -187,7 +208,7 @@ class Update implements HttpPostActionInterface
                 'rates' => $rates,
                 'methods' => $methods,
                 'terms' => $terms,
-                'review' => $this->review->issue($quote, $terms, $rates),
+                'review' => $this->review->issue($quote, $terms, $rates, $methods),
                 'before' => $before,
             ];
         } catch (\Magento\Framework\Exception\RuntimeException $error) {

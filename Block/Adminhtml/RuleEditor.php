@@ -13,13 +13,25 @@ class RuleEditor extends Field
         $id = $element->getHtmlId() . '_editor';
         $config = [
             'inputId' => $element->getHtmlId(),
-            'type' => str_ends_with($element->getHtmlId(), '_delivery_calendar') ? 'calendar' : 'questions',
+            'type' => match (true) {
+                str_ends_with($element->getHtmlId(), '_delivery_calendar') => 'calendar',
+                str_ends_with($element->getHtmlId(), '_delivery_blackouts') => 'blackouts',
+                default => 'questions',
+            },
             'text' => [
                 'addQuestion' => (string)__('Add question'),
                 'addCalendar' => (string)__('Add delivery rule'),
+                'addBlackout' => (string)__('Add unavailable dates'),
                 'remove' => (string)__('Remove'),
                 'question' => (string)__('Question %1'),
                 'rule' => (string)__('Delivery rule %1'),
+                'blackout' => (string)__('Unavailable dates %1'),
+                'startDate' => (string)__('Start date'),
+                'endDate' => (string)__('End date (optional)'),
+                'invalidMethod' => (string)__('Enter a shipping method code or * for all methods.'),
+                'invalidStartDate' => (string)__('Enter a valid start date.'),
+                'invalidEndDate' => (string)__('Enter a valid end date on or after the start date.'),
+                'invalidBlackouts' => (string)__('Review the unavailable date entries before saving.'),
                 'code' => (string)__('Question code'),
                 'label' => (string)__('Question label'),
                 'requirement' => (string)__('Requirement'),

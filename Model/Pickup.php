@@ -6,6 +6,7 @@ namespace KramKit\Checkout\Model;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Module\Manager;
+use Magento\InventoryInStorePickupApi\Api\Data\PickupLocationInterface;
 use Magento\Quote\Api\Data\AddressExtensionFactory;
 use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Address;
@@ -30,13 +31,20 @@ class Pickup
             && $this->config->isSetFlag('carriers/instore/active', ScopeInterface::SCOPE_STORE, $quote->getStoreId());
     }
 
+    /** Null offers a lookup. An empty list means that no location can be selected. */
+    public function choices(Quote $quote, string $selected, bool $requested): ?array
+    {
+        if (!$this->enabled($quote)) {
+            return [];
+        }
+        return $requested || $selected !== '' ? $this->locations($quote) : null;
+    }
+
     public function locations(Quote $quote): array
     {
         $result = [];
         foreach ($this->find($quote) as $location) {
-            $result[$location->getPickupLocationCode()] = implode(', ', array_filter([
-                $location->getName(), $location->getStreet(), $location->getCity(), $location->getPostcode()
-            ], static fn ($value) => $value !== null && $value !== ''));
+            $result[$location->getPickupLocationCode()] = $this->label($location);
         }
         return $result;
     }
@@ -85,15 +93,15 @@ class Pickup
         }
     }
 
-    public function verify(Quote $quote): void
+    public function verify(Quote $quote): ?string
     {
         if ($quote->isVirtual()) {
-            return;
+            return null;
         }
         $code = $this->selected($quote);
         $pickupMethod = $quote->getShippingAddress()->getShippingMethod() === 'instore_pickup';
         if (!$pickupMethod && $code === '') {
-            return;
+            return null;
         }
         $address = $quote->getShippingAddress();
         if ($pickupMethod && $code !== '') {
@@ -104,11 +112,18 @@ class Pickup
                     && $location->getCity() === $address->getCity()
                     && (string)$location->getPostcode() === (string)$address->getPostcode()
                     && preg_split('/\r\n|\r|\n/', $location->getStreet()) === $address->getStreet()) {
-                    return;
+                    return $this->label($location);
                 }
             }
         }
         throw new LocalizedException(__('The pickup location has changed. Please choose delivery again.'));
+    }
+
+    private function label(PickupLocationInterface $location): string
+    {
+        return implode(', ', array_filter([
+            $location->getName(), $location->getStreet(), $location->getCity(), $location->getPostcode()
+        ], static fn ($value) => $value !== null && $value !== ''));
     }
 
     private function find(Quote $quote): array

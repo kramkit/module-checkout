@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
 
 class AddressFormTest extends TestCase
 {
-    private function form(): AddressForm
+    private function form(?Countries $countries = null, array $codes = ['GB']): AddressForm
     {
         $attribute = $this->createStub(AttributeMetadataInterface::class);
         $attribute->method('getStoreLabel')->willReturn('Address field');
@@ -36,9 +36,12 @@ class AddressFormTest extends TestCase
         $config = $this->createStub(ScopeConfigInterface::class);
         $config->method('getValue')->willReturn('2');
         $allowed = $this->createStub(AllowedCountries::class);
-        $allowed->method('getAllowedCountries')->willReturn(['GB']);
-        $countries = $this->createStub(Countries::class);
-        $countries->method('toOptionArray')->willReturn([['value' => 'GB', 'label' => 'United Kingdom']]);
+        $allowed->method('getAllowedCountries')->willReturn($codes);
+        $countries ??= $this->createStub(Countries::class);
+        $countries->method('toOptionArray')->willReturn([
+            ['value' => 'GB', 'label' => 'United Kingdom'],
+            ['value' => 'US', 'label' => 'United States'],
+        ]);
         $countryFactory = $this->createStub(CountriesFactory::class);
         $countryFactory->method('create')->willReturn($countries);
         $regions = $this->createStub(Regions::class);
@@ -63,6 +66,22 @@ class AddressFormTest extends TestCase
         self::assertSame(['Main 1'], $result['street']);
         self::assertArrayNotHasKey('email', $result);
         self::assertArrayNotHasKey('customer_address_id', $result);
+    }
+
+    public function testOnlyAllowedCountriesAreLoadedAndTranslatedOnce(): void
+    {
+        $countries = $this->createMock(Countries::class);
+        $countries->expects(self::once())->method('addFieldToFilter')->with('country_id', ['in' => ['GB']]);
+        $form = $this->form($countries);
+        self::assertSame(['GB' => 'United Kingdom'], $form->countries());
+        self::assertSame(['GB' => 'United Kingdom'], $form->countries());
+    }
+
+    public function testEmptyAllowlistDoesNotLoadTheCountryDirectory(): void
+    {
+        $countries = $this->createMock(Countries::class);
+        $countries->expects(self::never())->method('toOptionArray');
+        self::assertSame([], $this->form($countries, [])->countries());
     }
 
     public function testRejectsCountryOutsideAllowedList(): void
